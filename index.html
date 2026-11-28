@@ -375,6 +375,51 @@ h1 { font-size: 30px !important }
 .mday { background: var(--fg); color: var(--bg); border-radius: 10px; padding: 4px 0 }
 .mday b { color: var(--bg) !important } .mday span { color: var(--bg) !important }
 .card .day .m, .mday span { opacity: .8 }
+
+/* Calendrier */
+.cal { background: var(--card); border: 1.5px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 10px }
+.cal-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+.cal-title { flex: 1; text-align: center; display: grid }
+.cal-title b { font-family: var(--f-display); font-weight: 400; font-size: 22px }
+.cal-title span { color: var(--muted); font-size: 13px; font-weight: 600 }
+.calnav { font: inherit; font-size: 26px; line-height: 1; width: 42px; height: 42px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer }
+.cal-today { width: 100%; text-align: center }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px }
+.cal-dow { text-align: center; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 2px 0 4px }
+.cal-cell { font: inherit; min-height: 58px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--fg); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; padding: 5px 2px; cursor: pointer; min-width: 0 }
+.cal-cell.blank { cursor: default }
+.cal-legend .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 4px 0 8px }
+.ladd .btn { flex: none !important }
+.cal-n { font-weight: 700; font-size: 15px }
+.cal-cell.has { background: var(--fg); color: var(--bg) }
+.cal-cell.has.past { opacity: .55 }
+.cal-cell.today:not(.has) { border-color: var(--fg) }
+.cal-cell.today .cal-n { text-decoration: underline; text-underline-offset: 3px }
+.cal-cell.sel { outline: 3px solid var(--later); outline-offset: 1px }
+.cal-count { font-size: 10px; font-weight: 700; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100% }
+.cal-dots { display: flex; gap: 3px; height: 7px }
+.cal-dots .dot { width: 7px; height: 7px; border-radius: 50% }
+.dot.ko { background: #f0675d } .dot.tbd { background: #e3a77f } .dot.ko2 { background: #f0675d; outline: 1.5px solid var(--bg) }
+.cal-legend { color: var(--muted); font-size: 12px; margin: 0; text-align: center }
+.cal-day { display: grid; gap: 10px }
+.cal-day-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap }
+.cal-day-head b { display: inline-block; background: var(--fg); color: var(--bg); border-radius: 10px; padding: 4px 12px; font-family: var(--f-display); font-weight: 400; font-size: 19px }
+.cal-day .dcards { display: grid; gap: 12px }
+.cal-hint { text-align: center }
+@media (max-width: 420px) { .cal-count { display: none } .cal-cell { min-height: 46px } }
+/* Listes modifiables */
+.toplinks { display: flex; gap: 14px; flex-wrap: wrap; justify-content: flex-end }
+.llist { display: grid; gap: 6px }
+.lline { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 6px 6px 6px 10px }
+.lname { flex: 1; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; min-width: 0; overflow-wrap: anywhere }
+.lused { color: var(--muted); font-size: 12px; white-space: nowrap }
+.ldel { font: inherit; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 10px; min-width: 34px; height: 34px; padding: 0 10px; cursor: pointer; font-size: 16px }
+.ldel.sure { background: var(--unpaid); border-color: var(--unpaid); color: #fff; font-size: 13px; font-weight: 800 }
+.ladd { display: flex; gap: 8px }
+.ladd input, .addform input { font: inherit; flex: 1; min-width: 0; border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--bg); color: var(--fg) }
+.addchip { border-style: dashed !important }
+.addform { display: inline-flex; gap: 6px; flex: 1 1 220px; min-width: 0 }
+.okchip { background: var(--fg) !important; color: var(--bg) !important }
 </style>
 
 </head>
@@ -402,7 +447,7 @@ h1 { font-size: 30px !important }
 
 <div id="app" hidden>
 <div class="wrap">
-  <div class="topline"><span class="mail" id="userMail"></span><button type="button" class="linkbtn" id="logoutBtn">Se déconnecter</button></div>
+  <div class="topline"><span class="mail" id="userMail"></span><span class="toplinks"><button type="button" class="linkbtn" id="listesBtn">⚙️ Listes</button><button type="button" class="linkbtn" id="logoutBtn">Se déconnecter</button></span></div>
   <header>
     <div>
       <div class="modes" role="tablist" aria-label="Carnet">
@@ -421,6 +466,7 @@ h1 { font-size: 30px !important }
       <button class="tab" role="tab" id="tabNext" aria-selected="true">À venir</button>
       <button class="tab" role="tab" id="tabPast" aria-selected="false">Passés</button>
       <button class="tab" role="tab" id="tabDate" aria-selected="false">Par date</button>
+      <button class="tab" role="tab" id="tabCal" aria-selected="false">Calendrier</button>
       <button class="tab" role="tab" id="tabMonth" aria-selected="false">Par mois</button>
       <button class="tab" role="tab" id="tabLieu" aria-selected="false">Par lieu</button>
       <button class="tab" role="tab" id="tabAcc" aria-selected="false">Accompagnateurs</button>
@@ -432,7 +478,7 @@ h1 { font-size: 30px !important }
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 27 nov. · dates en évidence</p>
+  <p class="version">Version du 28 nov. · calendrier et listes modifiables</p>
 </div>
 </div>
 
@@ -456,6 +502,15 @@ h1 { font-size: 30px !important }
       <button type="button" class="btn del" id="delBtn" hidden>Supprimer</button>
     </div>
   </form>
+</div>
+<div class="overlay" id="listesOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="listesTitle">
+    <h2 id="listesTitle">Accompagnateurs et lieux</h2>
+    <p class="hint">Ajoutez ou retirez des noms. Les examens déjà enregistrés gardent leur accompagnateur et leur lieu.</p>
+    <div class="field"><span>Accompagnateurs</span><div id="listeAccs" class="llist"></div></div>
+    <div class="field"><span>Lieux</span><div id="listeLieux" class="llist"></div></div>
+    <div class="row-btns"><button type="button" class="btn" id="listesClose">Fermer</button></div>
+  </div>
 </div>
 <canvas id="confetti" hidden></canvas>
 

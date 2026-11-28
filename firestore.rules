@@ -29,6 +29,14 @@ service cloud.firestore {
       allow read, delete: if connecte();
       allow create, update: if connecte() && examenValide(request.resource.data);
     }
+    // Listes d'accompagnateurs et de lieux, modifiables dans l'appli
+    match /reglages/listes {
+      allow read: if connecte();
+      allow write: if connecte()
+        && request.resource.data.keys().hasOnly(['accs', 'lieux'])
+        && request.resource.data.accs is list && request.resource.data.accs.size() >= 1 && request.resource.data.accs.size() <= 40
+        && request.resource.data.lieux is list && request.resource.data.lieux.size() >= 1 && request.resource.data.lieux.size() <= 40;
+    }
     // Tout le reste : interdit à tout le monde.
     match /{autre=**} {
       allow read, write: if false;

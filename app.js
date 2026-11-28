@@ -4,7 +4,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
 
 (function () {
   const $ = (id) => document.getElementById(id);
-  const ACCS = ["Towfiq", "Manel", "Monim", "Selim", "Walid", "Selma"];
+  let ACCS = ["Towfiq", "Manel", "Monim", "Selim", "Walid", "Selma"];
   const PAYS = [["W", "payeW"], ["B", "payeB"], ["S", "payeS"]];
   const PAYS_B = [["S", "payeS"]];
   // Onglets par accompagnateur : filtre toutes les vues
@@ -46,7 +46,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   const inMode = (r) => mode === "B" ? r.type === "B" : r.type !== "B";
   const nom1 = () => mode === "B" ? "date B" : "examen";
   const noun = (n) => n + " " + (mode === "B" ? (n > 1 ? "dates B" : "date B") : (n > 1 ? "examens" : "examen"));
-  const LIEUX = ["Gennevilliers", "Noisy", "Bobigny", "Créteil"];
+  let LIEUX = ["Gennevilliers", "Noisy", "Bobigny", "Créteil"];
   const COLORS = ["#ef4444", "#f59e0b", "#10b981", "#0ea5e9", "#8b5cf6", "#ec4899", "#14b8a6", "#64748b"];
   const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
   const DAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
@@ -105,6 +105,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (view === "pay") { renderPay(list, today); return; }
     if (view === "redo") { renderRedo(list, today); return; }
     if (view === "date") { renderDates(list, today); return; }
+    if (view === "cal") { renderCal(list, today); return; }
     const items = view === "next" ? next : past;
     if (!items.length) {
       const e = el("div", "empty");
@@ -251,6 +252,71 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     closeAll.onclick = () => { curKeys.forEach(k => foldState.set(k, false)); render(); };
     bar.append(openAll, closeAll);
     list.append(bar);
+  }
+
+  // ---------- vue « Calendrier » ----------
+  let calMonth = "", calDay = "";
+  const MONTHS_LONG = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  function renderCal(list, today) {
+    if (!calMonth) calMonth = today.slice(0, 7);
+    const [y, m] = calMonth.split("-").map(Number);
+    const by = new Map();
+    rows.forEach(r => { if (r.date.slice(0, 7) === calMonth) { if (!by.has(r.date)) by.set(r.date, []); by.get(r.date).push(r); } });
+    const box = el("section", "cal");
+    const head = el("div", "cal-head");
+    const prev = el("button", "calnav", "‹"); prev.type = "button"; prev.setAttribute("aria-label", "Mois précédent");
+    const next = el("button", "calnav", "›"); next.type = "button"; next.setAttribute("aria-label", "Mois suivant");
+    const shift = (n) => { const d = new Date(y, m - 1 + n, 1); calMonth = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); calDay = ""; render(); };
+    prev.onclick = () => shift(-1); next.onclick = () => shift(1);
+    const tt = el("div", "cal-title"); tt.append(el("b", null, MONTHS_FULL[m - 1] + " " + y));
+    const nMonth = [...by.values()].reduce((n, a) => n + a.length, 0);
+    tt.append(el("span", null, nMonth ? nMonth + " " + (mode === "B" ? (nMonth > 1 ? "dates B" : "date B") : (nMonth > 1 ? "examens" : "examen")) : "Aucun examen"));
+    head.append(prev, tt, next);
+    if (calMonth !== today.slice(0, 7)) { const t = el("button", "linkbtn cal-today", "Aujourd'hui"); t.type = "button"; t.onclick = () => { calMonth = today.slice(0, 7); calDay = ""; render(); }; head.append(t); }
+    box.append(head);
+    const grid = el("div", "cal-grid");
+    ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].forEach(d => grid.append(el("div", "cal-dow", d)));
+    const first = new Date(y, m - 1, 1), offset = (first.getDay() + 6) % 7, nb = new Date(y, m, 0).getDate();
+    for (let i = 0; i < offset; i++) grid.append(el("div", "cal-cell blank"));
+    for (let d = 1; d <= nb; d++) {
+      const key = calMonth + "-" + String(d).padStart(2, "0");
+      const items = by.get(key) || [];
+      const c = el("button", "cal-cell" + (items.length ? " has" : "") + (key === today ? " today" : "") + (key === calDay ? " sel" : "") + (key < today ? " past" : ""));
+      c.type = "button";
+      c.append(el("span", "cal-n", String(d)));
+      if (items.length) {
+        c.append(el("span", "cal-count", items.length + (items.length > 1 ? " élèves" : " élève")));
+        const dots = el("span", "cal-dots");
+        if (items.some(r => r.payeS !== true)) dots.append(el("i", "dot ko"));
+        if (items.some(incomplet)) dots.append(el("i", "dot tbd"));
+        if (items.some(r => r.resultat === "echec")) dots.append(el("i", "dot ko2"));
+        c.append(dots);
+        c.setAttribute("aria-label", d + " " + MONTHS_LONG[m - 1] + " : " + items.length + " élève(s)");
+      } else c.setAttribute("aria-label", d + " " + MONTHS_LONG[m - 1]);
+      c.onclick = () => { calDay = calDay === key ? "" : key; render(); };
+      grid.append(c);
+    }
+    box.append(grid);
+    const lg = el("p", "cal-legend");
+    lg.append(el("i", "dot ko"), " S pas encore payé   ", el("i", "dot tbd"), " à compléter");
+    box.append(lg);
+    list.append(box);
+    if (calDay && calDay.slice(0, 7) === calMonth) {
+      const items = (by.get(calDay) || []).slice().sort((a, b) => (a.eleve || "").localeCompare(b.eleve || ""));
+      const d = parse(calDay), jour = DAYS[d.getDay()];
+      const sec = el("section", "cal-day");
+      const h = el("div", "cal-day-head");
+      h.append(el("b", null, jour.charAt(0).toUpperCase() + jour.slice(1) + " " + d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear()));
+      if (canWrite) {
+        const add = el("button", "linkbtn", "＋ Ajouter ce jour-là"); add.type = "button";
+        add.onclick = () => { openSheet(null); $("date").value = calDay; };
+        h.append(add);
+      }
+      sec.append(h);
+      if (!items.length) sec.append(el("p", "hint", "Aucun examen ce jour-là."));
+      const wrapc = el("div", "dcards"); items.forEach(r => wrapc.append(card(r, r.date < today))); sec.append(wrapc);
+      list.append(sec);
+    } else list.append(el("p", "hint cal-hint", "Touchez un jour pour voir les élèves."));
   }
 
   // ---------- vue « Par date » : chaque date se déplie / se replie ----------
@@ -547,6 +613,76 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   function drawChips() {
     renderChips("accChips", accsSorted(), selAcc, (v) => { selAcc = selAcc === v ? "" : v; drawChips(); }, true);
     renderChips("lieuChips", LIEUX, selLieu, (v) => { selLieu = v; drawChips(); }, false);
+    if (canWrite) {
+      addChip("accChips", "accs", "Nouvel accompagnateur", (v) => { selAcc = v; });
+      addChip("lieuChips", "lieux", "Nouveau lieu", (v) => { selLieu = v; });
+    }
+  }
+  // Petit bouton « ＋ » à la fin des choix : ajoute un accompagnateur ou un lieu à la liste
+  function addChip(boxId, champ, ph, onAdded) {
+    const box = $(boxId);
+    const b = el("button", "chip plain addchip", "＋ Ajouter"); b.type = "button";
+    b.onclick = () => {
+      const f = el("span", "addform");
+      const inp = el("input"); inp.placeholder = ph; inp.maxLength = 40; inp.setAttribute("aria-label", ph);
+      const ok = el("button", "chip plain okchip", "OK"); ok.type = "button";
+      const go = async () => { const v = await ajouterListe(champ, inp.value); if (v) { onAdded(v); drawChips(); } };
+      ok.onclick = go;
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } if (e.key === "Escape") drawChips(); });
+      f.append(inp, ok);
+      b.replaceWith(f); inp.focus();
+    };
+    box.append(b);
+  }
+  // ---------- listes d'accompagnateurs et de lieux (modifiables dans l'appli) ----------
+  const cleanName = (t) => (t || "").replace(/\s+/g, " ").trim().slice(0, 40);
+  async function saveListes(accs, lieux) {
+    if (!listesRef) return false;
+    try { await listesRef.set({ accs, lieux }); return true; }
+    catch (e) { toast(/permission/i.test(e.code + " " + e.message) ? "Publiez d'abord les nouvelles règles Firebase" : "Enregistrement impossible"); return false; }
+  }
+  async function ajouterListe(champ, val) {
+    const v = cleanName(val); if (!v) return null;
+    const list = champ === "accs" ? ACCS : LIEUX;
+    const exist = list.find(x => norm(x) === norm(v));
+    if (exist) return exist;
+    if (list.length >= 40) { toast("Liste pleine (40 maximum)"); return null; }
+    const accs = champ === "accs" ? ACCS.concat(v) : ACCS.slice(), lieux = champ === "lieux" ? LIEUX.concat(v) : LIEUX.slice();
+    if (await saveListes(accs, lieux)) { ACCS = accs; LIEUX = lieux; toast((champ === "accs" ? "Accompagnateur" : "Lieu") + " ajouté ✓"); drawAccTabs(); return v; }
+    return null;
+  }
+  let listeArmed = "";
+  async function retirerListe(champ, v) {
+    const key = champ + "|" + v;
+    if (listeArmed !== key) { listeArmed = key; drawListes(); return; }
+    listeArmed = "";
+    const accs = champ === "accs" ? ACCS.filter(x => x !== v) : ACCS.slice(), lieux = champ === "lieux" ? LIEUX.filter(x => x !== v) : LIEUX.slice();
+    if (!accs.length || !lieux.length) { toast("Gardez au moins un nom dans chaque liste"); drawListes(); return; }
+    if (await saveListes(accs, lieux)) { ACCS = accs; LIEUX = lieux; toast("Retiré de la liste"); drawAccTabs(); render(); }
+    drawListes();
+  }
+  function drawListes() {
+    [["accs", "listeAccs", ACCS, "Nouvel accompagnateur"], ["lieux", "listeLieux", LIEUX, "Nouveau lieu"]].forEach(([champ, id, list, ph]) => {
+      const box = $(id); box.replaceChildren();
+      list.forEach(v => {
+        const n = rows.concat().length, used = allRows.filter(r => (champ === "accs" ? r.accompagnateur : r.lieu) === v).length;
+        const line = el("div", "lline");
+        const name = el("span", "lname"); if (champ === "accs") name.append(avatar(v)); name.append(champ === "lieux" ? "📍 " + v : v);
+        line.append(name, el("span", "lused", used ? used + " examen" + (used > 1 ? "s" : "") : ""));
+        const armed = listeArmed === champ + "|" + v;
+        const del = el("button", "ldel" + (armed ? " sure" : ""), armed ? "Retirer ?" : "×"); del.type = "button";
+        del.setAttribute("aria-label", "Retirer " + v);
+        del.onclick = () => retirerListe(champ, v);
+        line.append(del);
+        box.append(line);
+      });
+      const f = el("div", "ladd");
+      const inp = el("input"); inp.placeholder = ph; inp.maxLength = 40; inp.setAttribute("aria-label", ph);
+      const ok = el("button", "btn main", "Ajouter"); ok.type = "button";
+      const go = async () => { if (await ajouterListe(champ, inp.value)) { inp.value = ""; drawListes(); } };
+      ok.onclick = go; inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+      f.append(inp, ok); box.append(f);
+    });
   }
   function openSheet(r) {
     editingId = r ? r.id : null; delArmed = false;
@@ -605,6 +741,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   $("tabPay").onclick = () => setView("pay");
   $("tabRedo").onclick = () => setView("redo");
   $("tabDate").onclick = () => setView("date");
+  $("tabCal").onclick = () => setView("cal");
+  $("listesBtn").onclick = () => { listeArmed = ""; drawListes(); $("listesOverlay").hidden = false; };
+  $("listesClose").onclick = () => { $("listesOverlay").hidden = true; };
+  $("listesOverlay").addEventListener("click", (e) => { if (e.target === $("listesOverlay")) $("listesOverlay").hidden = true; });
   $("search").addEventListener("input", () => { $("searchClear").hidden = !$("search").value; render(); });
   $("searchClear").onclick = () => { $("search").value = ""; $("searchClear").hidden = true; render(); $("search").focus(); };
   function setViewClear(v) { if ($("search").value) { $("search").value = ""; $("searchClear").hidden = true; } }
@@ -612,7 +752,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     setViewClear(v);
     foldState.clear(); // menus dépliants refermés à chaque changement d'onglet
     view = v;
-    [["tabNext", "next"], ["tabPast", "past"], ["tabMonth", "month"], ["tabAcc", "acc"], ["tabLieu", "lieu"], ["tabPay", "pay"], ["tabRedo", "redo"], ["tabDate", "date"]].forEach(([id, k]) => $(id).setAttribute("aria-selected", String(v === k)));
+    [["tabNext", "next"], ["tabPast", "past"], ["tabMonth", "month"], ["tabAcc", "acc"], ["tabLieu", "lieu"], ["tabPay", "pay"], ["tabRedo", "redo"], ["tabDate", "date"], ["tabCal", "cal"]].forEach(([id, k]) => $(id).setAttribute("aria-selected", String(v === k)));
     render();
   }
 
@@ -663,7 +803,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   }
 
   // ---------- connexion et données (Firebase) ----------
-  let fs = null, auth = null, unsub = null;
+  let fs = null, auth = null, unsub = null, unsubListes = null, listesRef = null;
   function showLogin(text) {
     $("app").hidden = true; $("login").hidden = false; $("fab").hidden = true;
     $("loginMsg").textContent = text || "";
@@ -680,11 +820,21 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     fs.enablePersistence({ synchronizeTabs: true }).catch(() => {});
     auth.onAuthStateChanged((u) => {
       if (unsub) { unsub(); unsub = null; }
+      if (unsubListes) { unsubListes(); unsubListes = null; }
       rows = []; loaded = false; col = null;
       if (!u) { showLogin(""); return; }
       canWrite = true; showApp(u);
       $("summary").textContent = "Chargement…"; $("list").replaceChildren();
       col = fs.collection("dates_examen");
+      listesRef = fs.collection("reglages").doc("listes");
+      unsubListes = listesRef.onSnapshot((d) => {
+        const v = d.exists ? d.data() : null;
+        if (v && Array.isArray(v.accs) && v.accs.length) ACCS = v.accs.filter(x => typeof x === "string");
+        if (v && Array.isArray(v.lieux) && v.lieux.length) LIEUX = v.lieux.filter(x => typeof x === "string");
+        if (loaded) { drawAccTabs(); render(); }
+        if (!$("overlay").hidden) drawChips();
+        if (!$("listesOverlay").hidden) drawListes();
+      }, () => {});
       unsub = col.onSnapshot((snap) => {
         loaded = true;
         allRows = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(r => typeof r.eleve === "string" && isDate(r.date));
