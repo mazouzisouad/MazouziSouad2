@@ -496,6 +496,16 @@ h1 { font-size: 30px !important }
 .datebox .card .day, .cal-day .card .day, .datebox .card .count, .cal-day .card .count { display: none !important }
 .datebox .card .top, .cal-day .card .top { grid-template-columns: minmax(0, 1fr) !important }
 .datebox.cards .dcards { gap: 8px !important }
+
+/* Cartes compactes : Réussi / Échec / Déplacer à droite du nom */
+.card .top { grid-area: top } .card .note { grid-area: note } .card .pays-title:not(.res-title) { grid-area: pt } .card .pays { grid-area: pays }
+.card .res-title { grid-area: rt } .card .res { grid-area: res } .card .movebtn { grid-area: move }
+.card { grid-template-columns: minmax(0,1fr) auto !important; grid-template-areas: "top side" "note note" "pt pt" "pays pays"; column-gap: 8px !important }
+.card .res-title { display: none !important }
+.card .res { grid-area: side !important; display: flex !important; flex-direction: column; gap: 4px !important; align-self: start }
+.card .resbtn { font-size: 11px !important; padding: 4px 8px !important; border-radius: 8px !important; white-space: nowrap }
+.card .movebtn { grid-area: side !important; align-self: end; font-size: 11px !important; padding: 4px 8px !important; border-radius: 8px !important; white-space: nowrap; }
+.card .movebtn { font-size: 0 !important } .card .movebtn::before { content: "⇄ Déplacer"; font-size: 11px }
 </style>
 
 </head>
@@ -554,7 +564,7 @@ h1 { font-size: 30px !important }
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 1er déc. · paiement annulable</p>
+  <p class="version">Version du 1er déc. · cartes compactes</p>
 </div>
 </div>
 
