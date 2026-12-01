@@ -478,6 +478,19 @@ h1 { font-size: 30px !important }
   .sheet input, .btn { font-size: 14px !important; padding: 9px 11px !important }
   .version { font-size: 11px !important }
 }
+
+/* Déplacer / échanger */
+.movebtn { font: inherit; font-weight: 700; font-size: 13px; background: transparent; border: 1.5px dashed var(--line); color: var(--fg); border-radius: 12px; padding: 8px; cursor: pointer }
+.movedate { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center }
+.movedate .btn { padding: 9px 10px !important; white-space: nowrap }
+.swaplist { display: grid; gap: 6px; max-height: 40vh; overflow-y: auto }
+.swapline { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 8px 12px }
+.swapinfo { flex: 1; min-width: 0; display: grid }
+.swapinfo b { font-weight: 800; overflow-wrap: anywhere }
+.swapinfo span { color: var(--muted); font-size: 13px }
+.swapbtn { font: inherit; font-weight: 800; font-size: 13px; border: 1.5px solid var(--fg); background: transparent; color: var(--fg); border-radius: 10px; padding: 7px 10px; white-space: nowrap; cursor: pointer }
+.swapbtn.sure { background: var(--fg); color: var(--bg) }
+#moveOverlay { z-index: 25 }
 </style>
 
 </head>
@@ -536,7 +549,7 @@ h1 { font-size: 30px !important }
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 29 nov. · plus compact sur téléphone</p>
+  <p class="version">Version du 1er déc. · déplacer / échanger</p>
 </div>
 </div>
 
@@ -554,6 +567,7 @@ h1 { font-size: 30px !important }
     <label class="field"><span>Commentaire (facultatif)</span><input id="commentaire" maxlength="300" placeholder="Ex. : apporter le livret"></label>
     <p class="msg" id="formMsg" role="status"></p>
     <button type="button" class="btn addsame" id="addSameBtn" hidden>＋ Ajouter un élève à cette date</button>
+    <button type="button" class="btn addsame" id="moveBtn" hidden>⇄ Déplacer / échanger la date</button>
     <div class="row-btns">
       <button type="submit" class="btn main" id="saveBtn">Ajouter</button>
       <button type="button" class="btn" id="cancelBtn">Annuler</button>
@@ -568,6 +582,19 @@ h1 { font-size: 30px !important }
     <div class="field"><span>Accompagnateurs</span><div id="listeAccs" class="llist"></div></div>
     <div class="field"><span>Lieux</span><div id="listeLieux" class="llist"></div></div>
     <div class="row-btns"><button type="button" class="btn" id="listesClose">Fermer</button></div>
+  </div>
+</div>
+<div class="overlay" id="moveOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="moveTitle">
+    <h2 id="moveTitle">Déplacer</h2>
+    <p class="hint" id="moveFrom"></p>
+    <div class="field"><span>Nouvelle date</span>
+      <div class="movedate"><button type="button" class="btn" id="moveMinus" aria-label="Un jour plus tôt">− 1 jour</button><input id="moveDate" type="date"><button type="button" class="btn" id="movePlus" aria-label="Un jour plus tard">+ 1 jour</button></div>
+    </div>
+    <div class="field"><span>Lieu</span><div class="chips" id="moveLieux"></div></div>
+    <p class="msg" id="moveMsg" role="status"></p>
+    <div class="row-btns"><button type="button" class="btn main" id="moveSave">Déplacer</button><button type="button" class="btn" id="moveCancel">Annuler</button></div>
+    <div class="field"><span>Ou échanger avec un autre élève</span><p class="hint">Les deux élèves échangent leur date et leur lieu.</p><div id="swapList" class="swaplist"></div></div>
   </div>
 </div>
 <canvas id="confetti" hidden></canvas>

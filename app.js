@@ -574,6 +574,11 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       res.append(b);
     });
     c.append(el("div", "pays-title", "Résultat"), res);
+    if (canWrite) {
+      const mv = el("button", "movebtn", "⇄ Déplacer / échanger la date"); mv.type = "button";
+      mv.onclick = (e) => { e.stopPropagation(); openMove(r); };
+      c.append(mv);
+    }
     if (canWrite) { c.tabIndex = 0; c.onclick = () => openSheet(r); c.onkeydown = (e) => { if (e.key === "Enter" && e.target === c) openSheet(r); }; }
     return c;
   }
@@ -684,6 +689,71 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       f.append(inp, ok); box.append(f);
     });
   }
+  // ---------- déplacer / échanger une date (comme sur RdvPermis) ----------
+  let moveRow = null, moveLieu = "", swapArmed = "";
+  function openMove(r) {
+    moveRow = r; moveLieu = r.lieu || ""; swapArmed = "";
+    $("overlay").hidden = true;
+    const d = parse(r.date);
+    $("moveTitle").textContent = "Déplacer " + nameOf(r);
+    $("moveFrom").textContent = "Actuellement : " + DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear() + (r.lieu ? " · " + r.lieu : "");
+    $("moveDate").value = r.date;
+    $("moveMsg").textContent = "";
+    drawMove();
+    $("moveOverlay").hidden = false;
+  }
+  function closeMove() { $("moveOverlay").hidden = true; moveRow = null; }
+  function shiftDate(iso, n) { const d = parse(iso); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function drawMove() {
+    const r = moveRow; if (!r) return;
+    renderChips("moveLieux", LIEUX, moveLieu, (v) => { moveLieu = v; drawMove(); }, false);
+    // Élèves avec qui échanger : même carnet, à partir d'aujourd'hui, autre date ou autre lieu
+    const today = todayStr();
+    const others = allRows.filter(x => inMode(x) && x.id !== r.id && x.date >= today && (x.date !== r.date || (x.lieu || "") !== (r.lieu || "")))
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.eleve || "").localeCompare(b.eleve || ""));
+    const box = $("swapList"); box.replaceChildren();
+    if (!others.length) box.append(el("p", "hint", "Aucun autre examen à venir pour échanger."));
+    others.forEach(x => {
+      const d = parse(x.date);
+      const line = el("div", "swapline");
+      const info = el("div", "swapinfo");
+      info.append(el("b", null, nameOf(x)), el("span", null, DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()] + (x.lieu ? " · " + x.lieu : "") + (x.accompagnateur ? " · " + x.accompagnateur : "")));
+      const armed = swapArmed === x.id;
+      const b = el("button", "swapbtn" + (armed ? " sure" : ""), armed ? "Confirmer ⇄" : "⇄ Échanger"); b.type = "button";
+      b.onclick = () => { if (!armed) { swapArmed = x.id; drawMove(); } else echanger(r, x); };
+      line.append(info, b);
+      box.append(line);
+    });
+  }
+  async function deplacer() {
+    const r = moveRow; if (!r) return;
+    const nd = $("moveDate").value;
+    if (!isDate(nd)) { $("moveMsg").textContent = "Choisissez une date."; return; }
+    if (nd === r.date && moveLieu === (r.lieu || "")) { closeMove(); return; }
+    try {
+      await col.doc(r.id).update({ date: nd, lieu: moveLieu, modifieLe: firebase.firestore.FieldValue.serverTimestamp() });
+      const d = parse(nd); toast(nameOf(r) + " déplacé(e) au " + d.getDate() + " " + MONTHS[d.getMonth()] + " ✓");
+      closeMove();
+    } catch (e) { $("moveMsg").textContent = "Le déplacement n'a pas pu être enregistré. Réessayez."; }
+  }
+  // Échange : les deux élèves échangent leur date et leur lieu
+  async function echanger(a, b) {
+    try {
+      const batch = fs.batch(), ts = firebase.firestore.FieldValue.serverTimestamp();
+      batch.update(col.doc(a.id), { date: b.date, lieu: b.lieu || "", modifieLe: ts });
+      batch.update(col.doc(b.id), { date: a.date, lieu: a.lieu || "", modifieLe: ts });
+      await batch.commit();
+      toast(nameOf(a) + " ⇄ " + nameOf(b) + " : dates échangées ✓");
+      closeMove();
+    } catch (e) { $("moveMsg").textContent = "L'échange n'a pas pu être enregistré. Réessayez."; swapArmed = ""; drawMove(); }
+  }
+  $("moveCancel").onclick = closeMove;
+  $("moveOverlay").addEventListener("click", (e) => { if (e.target === $("moveOverlay")) closeMove(); });
+  $("moveSave").onclick = deplacer;
+  $("moveMinus").onclick = () => { $("moveDate").value = shiftDate($("moveDate").value || moveRow.date, -1); };
+  $("movePlus").onclick = () => { $("moveDate").value = shiftDate($("moveDate").value || moveRow.date, 1); };
+  $("moveBtn").onclick = () => { if (sheetRow) openMove(sheetRow); };
+
   function openSheet(r) {
     editingId = r ? r.id : null; delArmed = false;
     $("eleve").value = r ? r.eleve : "";
@@ -695,7 +765,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     $("delBtn").hidden = !r; $("delBtn").classList.remove("sure"); $("delBtn").textContent = "Supprimer";
     $("formMsg").textContent = "";
     places = 1; $("placesField").hidden = !!r; $("placesN").textContent = "1";
-    $("addSameBtn").hidden = !r; sheetRow = r || null;
+    $("addSameBtn").hidden = !r; $("moveBtn").hidden = !r; sheetRow = r || null;
     drawChips();
     $("overlay").hidden = false;
     if (r && incomplet(r) && noName(r)) setTimeout(() => $("eleve").focus(), 50);
