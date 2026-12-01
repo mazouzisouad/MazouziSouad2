@@ -499,13 +499,13 @@ h1 { font-size: 30px !important }
 
 /* Cartes compactes : Réussi / Échec / Déplacer à droite du nom */
 .card .top { grid-area: top } .card .note { grid-area: note } .card .pays-title:not(.res-title) { grid-area: pt } .card .pays { grid-area: pays }
-.card .res-title { grid-area: rt } .card .res { grid-area: res } .card .movebtn { grid-area: move }
-.card { grid-template-columns: minmax(0,1fr) auto !important; grid-template-areas: "top side" "note note" "pt pt" "pays pays"; column-gap: 8px !important }
+.card { grid-template-columns: minmax(0, 1fr) auto !important; grid-template-areas: "top res" "top move" "note note" "pt pt" "pays pays"; column-gap: 10px !important; row-gap: 6px !important }
 .card .res-title { display: none !important }
-.card .res { grid-area: side !important; display: flex !important; flex-direction: column; gap: 4px !important; align-self: start }
-.card .resbtn { font-size: 11px !important; padding: 4px 8px !important; border-radius: 8px !important; white-space: nowrap }
-.card .movebtn { grid-area: side !important; align-self: end; font-size: 11px !important; padding: 4px 8px !important; border-radius: 8px !important; white-space: nowrap; }
-.card .movebtn { font-size: 0 !important } .card .movebtn::before { content: "⇄ Déplacer"; font-size: 11px }
+.card .res { grid-area: res !important; display: flex !important; flex-direction: row; gap: 6px !important; align-self: start; justify-content: flex-end }
+.card .resbtn { font-size: 11.5px !important; padding: 5px 9px !important; border-radius: 99px !important; white-space: nowrap; border-width: 1px !important }
+.card .movebtn { grid-area: move !important; align-self: start; justify-self: end; font-size: 11.5px !important; padding: 5px 10px !important; border-radius: 99px !important; white-space: nowrap; border-width: 1px !important; border-style: solid !important; color: var(--muted) !important }
+.card .pays-title:not(.res-title) { margin-top: 4px }
+.card .movebtn { font-size: 0 !important } .card .movebtn::before { content: "⇄ Déplacer"; font-size: 11.5px }
 </style>
 
 </head>
@@ -564,7 +564,7 @@ h1 { font-size: 30px !important }
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 1er déc. · cartes compactes</p>
+  <p class="version">Version du 1er déc. · cartes compactes (corrigé)</p>
 </div>
 </div>
 
