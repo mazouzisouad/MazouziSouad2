@@ -491,6 +491,11 @@ h1 { font-size: 30px !important }
 .swapbtn { font: inherit; font-weight: 800; font-size: 13px; border: 1.5px solid var(--fg); background: transparent; color: var(--fg); border-radius: 10px; padding: 7px 10px; white-space: nowrap; cursor: pointer }
 .swapbtn.sure { background: var(--fg); color: var(--bg) }
 #moveOverlay { z-index: 25 }
+
+/* Dans un menu de date (et le jour du calendrier) : pas de date répétée sur chaque carte */
+.datebox .card .day, .cal-day .card .day, .datebox .card .count, .cal-day .card .count { display: none !important }
+.datebox .card .top, .cal-day .card .top { grid-template-columns: minmax(0, 1fr) !important }
+.datebox.cards .dcards { gap: 8px !important }
 </style>
 
 </head>
@@ -549,7 +554,7 @@ h1 { font-size: 30px !important }
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 1er déc. · déplacer / échanger</p>
+  <p class="version">Version du 1er déc. · date non répétée</p>
 </div>
 </div>
 
