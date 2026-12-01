@@ -573,7 +573,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       b.onclick = (e) => { e.stopPropagation(); setResultat(r, r.resultat === v ? null : v); };
       res.append(b);
     });
-    c.append(el("div", "pays-title", "Résultat"), res);
+    c.append(el("div", "pays-title res-title", "Résultat"), res);
     if (canWrite) {
       const mv = el("button", "movebtn", "⇄ Déplacer / échanger la date"); mv.type = "button";
       mv.onclick = (e) => { e.stopPropagation(); openMove(r); };
@@ -590,17 +590,20 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     } catch (e) { toast("Le résultat n'a pas pu être enregistré"); }
   }
   const busy = new Set();
-  async function togglePay(r, field) {
-    const key = r.id + field; if (busy.has(key)) return; busy.add(key);
-    const nowPaid = r[field] !== true;
-    try {
-      await col.doc(r.id).update({ [field]: nowPaid, [field + "Date"]: nowPaid ? todayStr() : null });
-      if (nowPaid) {
-        if (paysOf(r).every(([, f]) => f === field || r[f] === true)) { confetti(); toast("Tout est payé pour " + nameOf(r) + " 🎉"); }
-        else toast("Paiement " + field.slice(-1) + " noté ✓");
-      }
-    } catch (e) { toast("Le paiement n'a pas pu être enregistré"); }
-    finally { busy.delete(key); }
+  // Cocher / décocher un paiement. On n'attend pas la réponse du serveur pour pouvoir
+  // recliquer tout de suite (annuler une erreur) : l'écran se met à jour immédiatement.
+  function togglePay(r, field) {
+    const key = r.id + field; if (busy.has(key)) return;
+    busy.add(key); setTimeout(() => busy.delete(key), 350); // évite seulement le double-tap
+    const cur = (allRows.find(x => x.id === r.id) || r)[field] === true;
+    const nowPaid = !cur;
+    col.doc(r.id).update({ [field]: nowPaid, [field + "Date"]: nowPaid ? todayStr() : null })
+      .catch(() => toast("Le paiement n'a pas pu être enregistré"));
+    if (nowPaid) {
+      const rr = allRows.find(x => x.id === r.id) || r;
+      if (paysOf(rr).every(([, f]) => f === field || rr[f] === true)) { confetti(); toast("Tout est payé pour " + nameOf(rr) + " 🎉"); }
+      else toast("Paiement " + field.slice(-1) + " noté ✓");
+    } else toast("Paiement " + field.slice(-1) + " annulé");
   }
 
   function renderChips(boxId, options, selected, onPick, withAvatar) {
