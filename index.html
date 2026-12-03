@@ -10,7 +10,11 @@
 <title>Dates d'examen</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Examens">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
 /* Layout : une colonne de cartes ; gros bouton « + » qui ouvre une feuille d'ajout avec des choix à toucher */
@@ -533,7 +537,7 @@ h1 { font-size: 30px !important }
 
 <div id="app" hidden>
 <div class="wrap">
-  <div class="topline"><span class="mail" id="userMail"></span><span class="toplinks"><button type="button" class="linkbtn" id="listesBtn">⚙️ Listes</button><button type="button" class="linkbtn" id="logoutBtn">Se déconnecter</button></span></div>
+  <div class="topline"><span class="mail" id="userMail"></span><span class="toplinks"><button type="button" class="linkbtn" id="installBtn" hidden>📲 Installer l'appli</button><button type="button" class="linkbtn" id="listesBtn">⚙️ Listes</button><button type="button" class="linkbtn" id="logoutBtn">Se déconnecter</button></span></div>
   <header>
     <div>
       <div class="modes" role="tablist" aria-label="Carnet">
@@ -564,7 +568,7 @@ h1 { font-size: 30px !important }
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 1er déc. · cartes compactes (corrigé)</p>
+  <p class="version">Version du 3 déc. · installable comme une appli</p>
 </div>
 </div>
 
@@ -610,6 +614,15 @@ h1 { font-size: 30px !important }
     <p class="msg" id="moveMsg" role="status"></p>
     <div class="row-btns"><button type="button" class="btn main" id="moveSave">Déplacer</button><button type="button" class="btn" id="moveCancel">Annuler</button></div>
     <div class="field"><span>Ou échanger avec un autre élève</span><p class="hint">Les deux élèves échangent leur date et leur lieu.</p><div id="swapList" class="swaplist"></div></div>
+  </div>
+</div>
+<div class="overlay" id="installOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+    <h2 id="installTitle">Installer l'appli sur l'iPhone / l'iPad</h2>
+    <p>1. Touchez le bouton <b>Partager</b> de Safari (le carré avec une flèche ↑).</p>
+    <p>2. Touchez <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.</p>
+    <p>L'icône <b>Examens</b> apparaît sur votre écran d'accueil et l'appli s'ouvre en plein écran.</p>
+    <div class="row-btns"><button type="button" class="btn main" id="installClose">J'ai compris</button></div>
   </div>
 </div>
 <canvas id="confetti" hidden></canvas>

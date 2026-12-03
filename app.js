@@ -815,6 +815,18 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   $("tabRedo").onclick = () => setView("redo");
   $("tabDate").onclick = () => setView("date");
   $("tabCal").onclick = () => setView("cal");
+  // Installer comme une appli
+  let installEvt = null;
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; if (!standalone) $("installBtn").hidden = false; });
+  window.addEventListener("appinstalled", () => { $("installBtn").hidden = true; toast("Appli installée ✓"); });
+  if (isIOS && !standalone) $("installBtn").hidden = false;
+  $("installBtn").onclick = async () => {
+    if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; $("installBtn").hidden = true; }
+    else $("installOverlay").hidden = false;
+  };
+  $("installClose").onclick = () => { $("installOverlay").hidden = true; };
   $("listesBtn").onclick = () => { listeArmed = ""; drawListes(); $("listesOverlay").hidden = false; };
   $("listesClose").onclick = () => { $("listesOverlay").hidden = true; };
   $("listesOverlay").addEventListener("click", (e) => { if (e.target === $("listesOverlay")) $("listesOverlay").hidden = true; });
