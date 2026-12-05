@@ -4,7 +4,12 @@ on:
   schedule:
     - cron: '0 8 * * *'   # 10h à Paris en heure d'été
     - cron: '0 9 * * *'   # 10h à Paris en heure d'hiver
-  workflow_dispatch:       # bouton « Run workflow » pour tester
+  workflow_dispatch:       # bouton « Run workflow » (test) ou réveil cron-job.org (mode auto, 10h pile)
+    inputs:
+      mode:
+        description: "test = message de test ; auto = vrai rappel"
+        required: false
+        default: "test"
 
 permissions:
   contents: read
@@ -28,3 +33,4 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           SCHEDULE: ${{ github.event.schedule }}
           EVENT: ${{ github.event_name }}
+          MODE: ${{ inputs.mode }}

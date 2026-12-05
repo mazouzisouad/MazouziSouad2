@@ -3,7 +3,7 @@
 const API_KEY = 'AIzaSyBuPC4GpVpRiOMQT1dZ6P8drNwg1OTcr0c';
 const PROJECT = 'exams-1101c';
 const SITE = 'https://mazouzisouad.github.io/MazouziSouad2/';
-const { ROBOT_EMAIL, ROBOT_PASSWORD, NTFY_TOPIC, SCHEDULE = '', EVENT = '' } = process.env;
+const { ROBOT_EMAIL, ROBOT_PASSWORD, NTFY_TOPIC, SCHEDULE = '', EVENT = '', MODE = '' } = process.env;
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -17,9 +17,11 @@ function parisParts(d) {
 async function main() {
   if (!ROBOT_EMAIL || !ROBOT_PASSWORD || !NTFY_TOPIC) throw new Error('Secrets manquants (ROBOT_EMAIL, ROBOT_PASSWORD, NTFY_TOPIC).');
   const now = new Date();
-  const test = EVENT === 'workflow_dispatch';
+  // Lancement manuel = test ; lancement par le réveil externe (cron-job.org, MODE=auto) = vrai rappel, à l'heure exacte
+  const auto = MODE === 'auto';
+  const test = EVENT === 'workflow_dispatch' && !auto;
   // Deux horaires programmés (8h et 9h UTC) : on ne garde que celui qui tombe à 10h à Paris (été / hiver).
-  if (!test) {
+  if (!test && !auto) {
     const offset = parisParts(now).h - now.getUTCHours();
     const voulu = SCHEDULE.startsWith('0 8') ? 2 : 1;
     if (((offset + 24) % 24) !== voulu) { console.log('Pas le bon horaire aujourd\'hui (heure d\'été / d\'hiver), rien à faire.'); return; }

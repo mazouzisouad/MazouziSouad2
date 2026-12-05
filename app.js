@@ -160,6 +160,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (nR) stats.append(el("span", "pill res-ok", nR + " réussi" + (nR > 1 ? "s" : "")));
     if (nE) stats.append(el("span", "pill res-ko", nE + " échec" + (nE > 1 ? "s" : "")));
     stats.append(el("span", "pill " + (unpaid ? "wait" : "ok"), unpaid ? unpaid + " élève" + (unpaid > 1 ? "s" : "") + " à payer" : "Tout payé ✓"));
+    const enc = encaisse(items); if (enc) stats.append(el("span", "pill money", "💶 " + euros(enc) + " encaissés"));
     head.append(title, stats);
     box.append(head);
     box.append(accTotals(items));
@@ -250,8 +251,65 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     openAll.onclick = () => { curKeys.forEach(k => foldState.set(k, true)); render(); };
     const closeAll = el("button", "linkbtn", "Tout replier"); closeAll.type = "button";
     closeAll.onclick = () => { curKeys.forEach(k => foldState.set(k, false)); render(); };
-    bar.append(openAll, closeAll);
+    const pdf = el("button", "linkbtn", "🖨️ PDF"); pdf.type = "button"; pdf.onclick = ouvrirPdf;
+    bar.append(pdf, openAll, closeAll);
     list.append(bar);
+  }
+
+  // ---------- envoyer le planning d'une date (WhatsApp, SMS…) ----------
+  function texteDate(date, items) {
+    const d = parse(date), jour = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"][d.getDay()];
+    const lignes = ["📅 " + (mode === "B" ? "Dates B" : "Examens") + " du " + jour + " " + d.getDate() + " " + MONTHS_LONG[d.getMonth()] + " " + d.getFullYear()];
+    const parLieu = new Map();
+    items.forEach(r => { const l = r.lieu || "Lieu à définir"; if (!parLieu.has(l)) parLieu.set(l, []); parLieu.get(l).push(r); });
+    parLieu.forEach((list, lieu) => {
+      lignes.push("", "📍 " + lieu);
+      list.slice().sort((a, b) => (a.accompagnateur || "").localeCompare(b.accompagnateur || "") || nameOf(a).localeCompare(nameOf(b)))
+        .forEach(r => lignes.push("• " + nameOf(r) + " — " + (r.accompagnateur || "accompagnateur à définir") + (r.commentaire ? " (" + r.commentaire + ")" : "")));
+    });
+    lignes.push("", items.length + " élève" + (items.length > 1 ? "s" : ""));
+    return lignes.join("\n");
+  }
+  async function partagerDate(date, items) {
+    const txt = texteDate(date, items);
+    if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    try { await navigator.clipboard.writeText(txt); toast("Liste copiée : collez-la dans WhatsApp ✓"); }
+    catch (e) { $("shareText").value = txt; $("shareOverlay").hidden = false; $("shareText").select(); }
+  }
+
+  // ---------- export PDF (impression) ----------
+  function ouvrirPdf() {
+    const months = [...new Set(rows.map(r => r.date.slice(0, 7)))].sort();
+    const sel = $("pdfMonth"); sel.replaceChildren();
+    const o0 = el("option", null, "Tous les examens à venir"); o0.value = "next"; sel.append(o0);
+    months.slice().reverse().forEach(k => { const [y, m] = k.split("-").map(Number); const o = el("option", null, MONTHS_FULL[m - 1] + " " + y); o.value = k; sel.append(o); });
+    const cur = todayStr().slice(0, 7); if (months.includes(cur)) sel.value = cur;
+    $("pdfOverlay").hidden = false;
+  }
+  function imprimer() {
+    const k = $("pdfMonth").value, today = todayStr();
+    const items = rows.filter(r => k === "next" ? r.date >= today : r.date.slice(0, 7) === k).sort((a, b) => a.date.localeCompare(b.date) || nameOf(a).localeCompare(nameOf(b)));
+    const area = $("printArea"); area.replaceChildren();
+    let titre = (mode === "B" ? "Dates B" : "Dates d'examen") + " — ";
+    if (k === "next") titre += "à venir"; else { const [y, m] = k.split("-").map(Number); titre += MONTHS_FULL[m - 1] + " " + y; }
+    if (accFiltre) titre += " — " + (accFiltre === "__none" ? "sans accompagnateur" : accFiltre);
+    area.append(el("h1", null, titre));
+    const pays = mode === "B" ? PAYS_B : PAYS;
+    area.append(el("p", null, items.length + " élève(s) · " + items.filter(r => r.payeS !== true).length + " à payer (S)" + (encaisse(items) ? " · " + euros(encaisse(items)) + " encaissés" : "") + " · édité le " + shortDate(today)));
+    const t = el("table"), th = el("tr");
+    ["Date", "Élève", "Accompagnateur", "Lieu"].concat(pays.map(([l]) => l), ["Résultat", "Commentaire"]).forEach(h => th.append(el("th", null, h)));
+    t.append(th);
+    items.forEach(r => {
+      const tr = el("tr"), d = parse(r.date);
+      tr.append(el("td", null, DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()]), el("td", null, nameOf(r)), el("td", null, r.accompagnateur || "—"), el("td", null, r.lieu || "—"));
+      pays.forEach(([, f]) => tr.append(el("td", r[f] === true ? "ok" : "ko", (r[f] === true ? "✓" : "✗") + (montant(r, f) ? " " + euros(montant(r, f)) : ""))));
+      tr.append(el("td", null, r.resultat === "reussi" ? "Réussi" : r.resultat === "echec" ? "Échec" : ""), el("td", null, r.commentaire || ""));
+      t.append(tr);
+    });
+    area.append(t);
+    if (!items.length) area.append(el("p", null, "Aucun examen pour cette période."));
+    $("pdfOverlay").hidden = true;
+    setTimeout(() => window.print(), 50);
   }
 
   // ---------- vue « Calendrier » ----------
@@ -336,6 +394,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (unpaid) right.append(el("span", "pill res-ko", unpaid + " élève" + (unpaid > 1 ? "s" : "") + " à payer"));
     const inc = items.filter(incomplet).length;
     if (inc) right.append(el("span", "pill tbdp", inc + " à compléter"));
+    const share = el("button", "sharebtn", "📤 Envoyer"); share.type = "button";
+    share.setAttribute("aria-label", "Envoyer la liste des élèves de cette date");
+    share.onclick = (e) => { e.preventDefault(); e.stopPropagation(); partagerDate(date, items); };
+    right.append(share);
     sum.append(left, right, el("span", "chev", "▾"));
     det.append(sum);
     if (asCards) { const wrapc = el("div", "dcards"); items.forEach(r => wrapc.append(card(r, r.date < today))); det.append(wrapc); }
@@ -472,6 +534,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       const title = el("h2"); title.append(el("span", "paybadge", lbl), "Paiement " + lbl);
       const stats = el("div", "month-stats");
       stats.append(el("span", "pill " + (items.length ? "wait" : "ok"), items.length ? items.length + " en attente" : "Tout payé ✓"));
+      const enc = rows.reduce((t, r) => t + (r[f] === true ? montant(r, f) : 0), 0);
+      if (enc) stats.append(el("span", "pill money", "💶 " + euros(enc) + " encaissés"));
       const late = items.filter(r => r.date < today).length;
       if (late) stats.append(el("span", "pill tbdp", late + " examen" + (late > 1 ? "s" : "") + " déjà passé" + (late > 1 ? "s" : "")));
       head.append(title, stats);
@@ -557,7 +621,9 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       b.type = "button";
       const pd = r[field + "Date"];
       b.append(el("span", "lbl", lbl), el("span", "st", paid ? "✓ Payé" : "Pas payé"));
-      if (paid && isDate(pd)) b.append(el("span", "when", "le " + shortDate(pd)));
+      const mt = montant(r, field);
+      if (paid && (isDate(pd) || mt)) b.append(el("span", "when", [isDate(pd) ? "le " + shortDate(pd) : "", mt ? euros(mt) : ""].filter(Boolean).join(" · ")));
+      else if (!paid && mt) b.append(el("span", "when", euros(mt)));
       b.setAttribute("aria-pressed", paid ? "true" : "false");
       b.disabled = !canWrite;
       b.onclick = (e) => { e.stopPropagation(); togglePay(r, field); };
@@ -589,6 +655,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (v === "reussi") { confetti(); toast("Bravo " + nameOf(r) + " ! 🎉"); } else if (v === "echec") toast("Échec noté"); else toast("Résultat effacé");
     } catch (e) { toast("Le résultat n'a pas pu être enregistré"); }
   }
+  // Montants (€) de chaque paiement
+  const montant = (r, field) => { const v = r["montant" + field.slice(-1)]; return typeof v === "number" && v > 0 ? v : 0; };
+  const euros = (n) => (Math.round(n * 100) / 100).toLocaleString("fr-FR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + " €";
+  const encaisse = (list) => list.reduce((t, r) => t + paysOf(r).reduce((u, [, f]) => u + (r[f] === true ? montant(r, f) : 0), 0), 0);
   const busy = new Set();
   // Cocher / décocher un paiement. On n'attend pas la réponse du serveur pour pouvoir
   // recliquer tout de suite (annuler une erreur) : l'écran se met à jour immédiatement.
@@ -762,6 +832,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     $("eleve").value = r ? r.eleve : "";
     $("date").value = r ? r.date : "";
     $("commentaire").value = r && typeof r.commentaire === "string" ? r.commentaire : "";
+    const isB = r ? r.type === "B" : mode === "B";
+    ["W", "B", "S"].forEach(k => { $("mont" + k).value = r && typeof r["montant" + k] === "number" ? String(r["montant" + k]) : ""; $("mont" + k).closest("label").hidden = isB && k !== "S"; });
     selAcc = r ? (r.accompagnateur || "") : ""; selLieu = r ? (r.lieu || "") : "";
     $("sheetTitle").textContent = r ? (r.type === "B" ? "Modifier la date B" : "Modifier l'examen") : (mode === "B" ? "Nouvelle date B" : "Nouvel examen");
     $("saveBtn").textContent = r ? "Enregistrer" : "Ajouter";
@@ -815,6 +887,9 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   $("tabRedo").onclick = () => setView("redo");
   $("tabDate").onclick = () => setView("date");
   $("tabCal").onclick = () => setView("cal");
+  $("pdfGo").onclick = imprimer;
+  $("pdfCancel").onclick = () => { $("pdfOverlay").hidden = true; };
+  $("shareClose").onclick = () => { $("shareOverlay").hidden = true; };
   // Installer comme une appli
   let installEvt = null;
   const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
@@ -851,6 +926,13 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     e.preventDefault();
     if (!col) { $("formMsg").textContent = "Connectez-vous d'abord."; return; }
     const data = { eleve: $("eleve").value.trim(), accompagnateur: selAcc, lieu: selLieu, date: $("date").value, commentaire: $("commentaire").value.trim() };
+    for (const k of ["W", "B", "S"]) {
+      const raw = $("mont" + k).value.trim().replace(",", ".");
+      if (raw === "") { if (editingId) data["montant" + k] = firebase.firestore.FieldValue.delete(); continue; }
+      const v = Number(raw);
+      if (!isFinite(v) || v < 0 || v > 100000) { $("formMsg").textContent = "Montant " + k + " incorrect."; return; }
+      data["montant" + k] = Math.round(v * 100) / 100;
+    }
     const missing = [!data.lieu && "le lieu", !data.date && "la date"].filter(Boolean);
     if (missing.length) { $("formMsg").textContent = "Il manque " + missing.join(", ") + "."; return; }
     $("saveBtn").disabled = true;

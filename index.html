@@ -510,6 +510,29 @@ h1 { font-size: 30px !important }
 .card .movebtn { grid-area: move !important; align-self: start; justify-self: end; font-size: 11.5px !important; padding: 5px 10px !important; border-radius: 99px !important; white-space: nowrap; border-width: 1px !important; border-style: solid !important; color: var(--muted) !important }
 .card .pays-title:not(.res-title) { margin-top: 4px }
 .card .movebtn { font-size: 0 !important } .card .movebtn::before { content: "⇄ Déplacer"; font-size: 11.5px }
+
+/* Montants, envoi, PDF */
+.monts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.monts label { display: flex; align-items: center; gap: 6px; font-weight: 800 }
+.monts input { width: 100%; min-width: 0 }
+.monts label[hidden] { display: none !important }
+.pill.money { background: transparent !important; color: var(--paid) !important; border: 1px solid var(--paid) }
+.sharebtn { font: inherit; font-size: 12px; font-weight: 800; border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 99px; padding: 3px 10px; cursor: pointer }
+#shareText, #pdfMonth { font: inherit; width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px; background: var(--bg); color: var(--fg) }
+#printArea { display: none }
+@media print {
+  @page { margin: 12mm }
+  html, body { background: #fff !important }
+  body > *:not(#printArea) { display: none !important }
+  #printArea { display: block !important; color: #000; background: #fff; font-family: Inter, Arial, sans-serif; font-size: 11px }
+  #printArea h1 { font-size: 18px; margin: 0 0 4px }
+  #printArea p { margin: 0 0 10px; color: #444 }
+  #printArea table { width: 100%; border-collapse: collapse }
+  #printArea th, #printArea td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top }
+  #printArea th { background: #eee }
+  #printArea td.ok { color: #1f7a3d; font-weight: 700 } #printArea td.ko { color: #b3261e; font-weight: 700 }
+  #printArea tr { break-inside: avoid }
+}
 </style>
 
 </head>
@@ -568,7 +591,7 @@ h1 { font-size: 30px !important }
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 3 déc. · installable comme une appli</p>
+  <p class="version">Version du 5 déc. · montants, PDF, envoi</p>
 </div>
 </div>
 
@@ -582,6 +605,9 @@ h1 { font-size: 30px !important }
     <label class="field"><span>Date</span><input id="date" type="date"></label>
     <div class="field" id="placesField"><span>Nombre de places (examens réservés à cette date)</span>
       <div class="stepper"><button type="button" class="btn" id="placesMinus" aria-label="Une place de moins">−</button><b id="placesN">1</b><button type="button" class="btn" id="placesPlus" aria-label="Une place de plus">+</button></div>
+    </div>
+    <div class="field"><span>Montants payés (€, facultatif)</span>
+      <div class="monts"><label>W<input id="montW" inputmode="decimal" placeholder="0"></label><label>B<input id="montB" inputmode="decimal" placeholder="0"></label><label>S<input id="montS" inputmode="decimal" placeholder="0"></label></div>
     </div>
     <label class="field"><span>Commentaire (facultatif)</span><input id="commentaire" maxlength="300" placeholder="Ex. : apporter le livret"></label>
     <p class="msg" id="formMsg" role="status"></p>
@@ -625,6 +651,23 @@ h1 { font-size: 30px !important }
     <div class="row-btns"><button type="button" class="btn main" id="installClose">J'ai compris</button></div>
   </div>
 </div>
+<div class="overlay" id="pdfOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pdfTitle">
+    <h2 id="pdfTitle">Exporter en PDF</h2>
+    <label class="field"><span>Période</span><select id="pdfMonth"></select></label>
+    <p class="hint">La liste suit le carnet et le filtre d'accompagnateur choisis. Dans la fenêtre qui s'ouvre, choisissez « Enregistrer en PDF » ou « Imprimer » (sur iPhone : bouton Partager → Enregistrer dans Fichiers).</p>
+    <div class="row-btns"><button type="button" class="btn main" id="pdfGo">Créer le PDF</button><button type="button" class="btn" id="pdfCancel">Annuler</button></div>
+  </div>
+</div>
+<div class="overlay" id="shareOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+    <h2 id="shareTitle">Liste à envoyer</h2>
+    <p class="hint">Sélectionnez le texte, copiez-le puis collez-le dans WhatsApp ou un SMS.</p>
+    <textarea id="shareText" rows="10" readonly></textarea>
+    <div class="row-btns"><button type="button" class="btn main" id="shareClose">Fermer</button></div>
+  </div>
+</div>
+<div id="printArea" aria-hidden="true"></div>
 <canvas id="confetti" hidden></canvas>
 
 
