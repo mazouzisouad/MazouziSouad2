@@ -951,7 +951,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       }
       closeSheet();
     } catch (err) {
-      if (err && /permission/i.test(err.code + " " + err.message)) $("formMsg").textContent = "Ce compte ne peut pas modifier la liste.";
+      if (err && /permission/i.test(err.code + " " + err.message)) $("formMsg").textContent = "Enregistrement refusé par Firebase : publiez les dernières règles (Firestore → Règles → Publier), puis réessayez.";
       else $("formMsg").textContent = "L'enregistrement a échoué. Réessayez.";
     } finally { $("saveBtn").disabled = false; }
   });
