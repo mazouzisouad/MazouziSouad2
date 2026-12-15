@@ -1,0 +1,26 @@
+name: Sauvegarde hebdomadaire des examens
+
+on:
+  schedule:
+    - cron: '17 2 * * 0'   # chaque dimanche vers 3h (Paris)
+  workflow_dispatch:        # bouton « Run workflow » pour sauvegarder tout de suite
+
+permissions:
+  contents: read
+
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/elegant-cray-vh5fgk
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/sauvegarde.mjs
+        env:
+          ROBOT_EMAIL: ${{ secrets.ROBOT_EMAIL }}
+          ROBOT_PASSWORD: ${{ secrets.ROBOT_PASSWORD }}
