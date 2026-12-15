@@ -73,3 +73,10 @@ Réglages (GitHub → Settings → Secrets and variables → Actions → New rep
 - `ROBOT_EMAIL` / `ROBOT_PASSWORD` : un compte créé pour le robot dans Firebase → Authentication → Utilisateurs.
 - `NTFY_TOPIC` : le nom secret du canal ntfy (à saisir aussi dans l'appli ntfy, bouton « + »).
 Test : GitHub → Actions → « Rappel examens à compléter » → Run workflow.
+
+## Sauvegardes
+
+- **Automatique** : chaque dimanche vers 3h, le robot (`.github/workflows/sauvegarde.yml`) copie tous les examens dans
+  la base Firebase (collection `sauvegardes`, protégée comme le reste). Les 12 dernières sont gardées.
+- **Dans l'appli** : ⚙️ Réglages → Sauvegardes : « Sauvegarder maintenant », télécharger (Excel ou complet),
+  « Restaurer » (remet les examens comme à cette date ; l'état actuel est sauvegardé juste avant).

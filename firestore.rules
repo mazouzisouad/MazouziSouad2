@@ -42,6 +42,14 @@ service cloud.firestore {
         && request.resource.data.accs is list && request.resource.data.accs.size() >= 1 && request.resource.data.accs.size() <= 40
         && request.resource.data.lieux is list && request.resource.data.lieux.size() >= 1 && request.resource.data.lieux.size() <= 40;
     }
+    // Sauvegardes : copies de tous les examens (faites par l'appli ou par le robot chaque semaine)
+    match /sauvegardes/{id} {
+      allow read, delete: if connecte();
+      allow create: if connecte()
+        && request.resource.data.keys().hasOnly(['quand', 'par', 'nb', 'donnees'])
+        && request.resource.data.quand is string && request.resource.data.par is string
+        && request.resource.data.nb is int && request.resource.data.donnees is string;
+    }
     // Tout le reste : interdit à tout le monde.
     match /{autre=**} {
       allow read, write: if false;

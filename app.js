@@ -712,6 +712,83 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     };
     box.append(b);
   }
+  // ---------- sauvegardes ----------
+  // Une sauvegarde = un document « sauvegardes/<date-heure> » contenant tous les examens et les listes (texte JSON)
+  let restoreArmed = "", backups = [];
+  const cleanDoc = (r) => { const o = {}; for (const k in r) { const v = r[k]; if (k === "id") continue; if (v && typeof v === "object" && typeof v.toDate === "function") o[k] = v.toDate().toISOString(); else o[k] = v; } return o; };
+  async function sauvegarder(par) {
+    try {
+      const snap = await col.get();
+      const examens = snap.docs.map(d => ({ id: d.id, data: cleanDoc(d.data()) }));
+      const now = new Date(), id = now.toISOString().slice(0, 19).replace(/[:T]/g, "-");
+      await fs.collection("sauvegardes").doc(id).set({ quand: now.toISOString(), par: par + ((auth.currentUser && auth.currentUser.email) ? " · " + auth.currentUser.email : ""), nb: examens.length, donnees: JSON.stringify({ examens, listes: { accs: ACCS, lieux: LIEUX } }) });
+      toast("Sauvegarde faite ✓ (" + examens.length + " examens)");
+      return true;
+    } catch (e) { toast(/permission/i.test(e.code + " " + e.message) ? "Publiez d'abord les nouvelles règles Firebase" : "La sauvegarde a échoué"); return false; }
+  }
+  async function chargerSauvegardes() {
+    const box = $("backupList"); box.replaceChildren(el("p", "hint", "Chargement…"));
+    try {
+      const snap = await fs.collection("sauvegardes").orderBy("quand", "desc").limit(20).get();
+      backups = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      drawSauvegardes();
+    } catch (e) { box.replaceChildren(el("p", "hint", /permission/i.test(e.code + " " + e.message) ? "Publiez les nouvelles règles Firebase pour voir les sauvegardes." : "Impossible de charger les sauvegardes.")); }
+  }
+  function drawSauvegardes() {
+    const box = $("backupList"); box.replaceChildren();
+    if (!backups.length) { box.append(el("p", "hint", "Aucune sauvegarde pour l'instant.")); return; }
+    backups.forEach(b => {
+      const d = new Date(b.quand);
+      const line = el("div", "bkline");
+      const info = el("div", "bkinfo");
+      info.append(el("b", null, d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) + " à " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })), el("span", null, (b.nb || 0) + " examens · " + (b.par || "")));
+      const btns = el("div", "bkbtns");
+      const csv = el("button", null, "⬇️ Excel"); csv.type = "button"; csv.onclick = () => telecharger(b, "csv");
+      const js = el("button", null, "⬇️ Complet"); js.type = "button"; js.onclick = () => telecharger(b, "json");
+      const armed = restoreArmed === b.id;
+      const rs = el("button", armed ? "sure" : null, armed ? "Confirmer ↩️" : "↩️ Restaurer"); rs.type = "button";
+      rs.onclick = () => { if (!armed) { restoreArmed = b.id; drawSauvegardes(); } else restaurer(b); };
+      btns.append(csv, js, rs);
+      line.append(info, btns);
+      box.append(line);
+    });
+    box.append(el("p", "hint", "« Restaurer » remet les examens exactement comme à cette date. Une sauvegarde de l'état actuel est faite juste avant, au cas où."));
+  }
+  function telecharger(b, fmt) {
+    let contenu, type, nom = "examens-" + b.id.slice(0, 10);
+    if (fmt === "json") { contenu = b.donnees; type = "application/json"; nom += ".json"; }
+    else {
+      const { examens } = JSON.parse(b.donnees);
+      const cols = ["date", "eleve", "accompagnateur", "lieu", "type", "payeW", "montantW", "payeB", "montantB", "payeS", "montantS", "resultat", "commentaire"];
+      const esc = (v) => { v = v === undefined || v === null ? "" : v === true ? "oui" : v === false ? "non" : String(v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+      const lignes = [cols.join(";")].concat(examens.map(e => cols.map(c => esc(c === "type" ? (e.data.type === "B" ? "Date B" : "Examen") : e.data[c])).join(";")));
+      contenu = "\ufeff" + lignes.join("\r\n"); type = "text/csv;charset=utf-8"; nom += ".csv";
+    }
+    const url = URL.createObjectURL(new Blob([contenu], { type }));
+    const a = document.createElement("a"); a.href = url; a.download = nom; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+  async function restaurer(b) {
+    restoreArmed = "";
+    try {
+      const { examens, listes } = JSON.parse(b.donnees);
+      if (!(await sauvegarder("avant restauration"))) return;
+      const keep = new Set(examens.map(e => e.id));
+      const cur = await col.get();
+      const ops = [];
+      cur.docs.forEach(d => { if (!keep.has(d.id)) ops.push(["del", d.id]); });
+      examens.forEach(e => { const data = Object.assign({}, e.data); delete data.creeLe; delete data.modifieLe; ops.push(["set", e.id, data]); });
+      for (let i = 0; i < ops.length; i += 400) {
+        const batch = fs.batch();
+        ops.slice(i, i + 400).forEach(([t, id, data]) => t === "del" ? batch.delete(col.doc(id)) : batch.set(col.doc(id), data));
+        await batch.commit();
+      }
+      if (listes && Array.isArray(listes.accs) && Array.isArray(listes.lieux) && listes.accs.length && listes.lieux.length) await saveListes(listes.accs, listes.lieux);
+      toast("Examens restaurés ✓ (" + examens.length + ")");
+      chargerSauvegardes();
+    } catch (e) { toast("La restauration a échoué"); drawSauvegardes(); }
+  }
+
   // ---------- listes d'accompagnateurs et de lieux (modifiables dans l'appli) ----------
   const cleanName = (t) => (t || "").replace(/\s+/g, " ").trim().slice(0, 40);
   async function saveListes(accs, lieux) {
@@ -902,7 +979,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     else $("installOverlay").hidden = false;
   };
   $("installClose").onclick = () => { $("installOverlay").hidden = true; };
-  $("listesBtn").onclick = () => { listeArmed = ""; drawListes(); $("listesOverlay").hidden = false; };
+  $("listesBtn").onclick = () => { listeArmed = ""; drawListes(); restoreArmed = ""; chargerSauvegardes(); $("listesOverlay").hidden = false; };
+  $("saveNowBtn").onclick = async () => { $("saveNowBtn").disabled = true; await sauvegarder("manuelle"); $("saveNowBtn").disabled = false; chargerSauvegardes(); };
   $("listesClose").onclick = () => { $("listesOverlay").hidden = true; };
   $("listesOverlay").addEventListener("click", (e) => { if (e.target === $("listesOverlay")) $("listesOverlay").hidden = true; });
   $("search").addEventListener("input", () => { $("searchClear").hidden = !$("search").value; render(); });

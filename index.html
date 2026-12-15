@@ -533,6 +533,13 @@ h1 { font-size: 30px !important }
   #printArea td.ok { color: #1f7a3d; font-weight: 700 } #printArea td.ko { color: #b3261e; font-weight: 700 }
   #printArea tr { break-inside: avoid }
 }
+
+/* Sauvegardes */
+.bkline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 10px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px }
+.bkinfo { display: grid; min-width: 0 } .bkinfo b { font-weight: 800 } .bkinfo span { color: var(--muted); font-size: 12px }
+.bkbtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-start }
+.bkbtns button { font: inherit; font-size: 12px; font-weight: 800; border: 1px solid var(--line); background: transparent; color: var(--fg); border-radius: 99px; padding: 5px 10px; cursor: pointer }
+.bkbtns button.sure { background: var(--unpaid); border-color: var(--unpaid); color: #fff }
 </style>
 
 </head>
@@ -560,7 +567,7 @@ h1 { font-size: 30px !important }
 
 <div id="app" hidden>
 <div class="wrap">
-  <div class="topline"><span class="mail" id="userMail"></span><span class="toplinks"><button type="button" class="linkbtn" id="installBtn" hidden>📲 Installer l'appli</button><button type="button" class="linkbtn" id="listesBtn">⚙️ Listes</button><button type="button" class="linkbtn" id="logoutBtn">Se déconnecter</button></span></div>
+  <div class="topline"><span class="mail" id="userMail"></span><span class="toplinks"><button type="button" class="linkbtn" id="installBtn" hidden>📲 Installer l'appli</button><button type="button" class="linkbtn" id="listesBtn">⚙️ Réglages</button><button type="button" class="linkbtn" id="logoutBtn">Se déconnecter</button></span></div>
   <header>
     <div>
       <div class="modes" role="tablist" aria-label="Carnet">
@@ -591,7 +598,7 @@ h1 { font-size: 30px !important }
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 5 déc. · montants, PDF, envoi</p>
+  <p class="version">Version du 15 déc. · sauvegardes</p>
 </div>
 </div>
 
@@ -626,6 +633,11 @@ h1 { font-size: 30px !important }
     <p class="hint">Ajoutez ou retirez des noms. Les examens déjà enregistrés gardent leur accompagnateur et leur lieu.</p>
     <div class="field"><span>Accompagnateurs</span><div id="listeAccs" class="llist"></div></div>
     <div class="field"><span>Lieux</span><div id="listeLieux" class="llist"></div></div>
+    <div class="field"><span>Sauvegardes</span>
+      <p class="hint">Une copie de tous les examens est faite automatiquement chaque dimanche (les 12 dernières sont gardées). Vous pouvez aussi en faire une maintenant.</p>
+      <button type="button" class="btn" id="saveNowBtn">💾 Sauvegarder maintenant</button>
+      <div id="backupList" class="llist"></div>
+    </div>
     <div class="row-btns"><button type="button" class="btn" id="listesClose">Fermer</button></div>
   </div>
 </div>
