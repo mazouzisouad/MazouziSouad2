@@ -632,6 +632,26 @@ h1 { font-size: 30px !important }
 .dv-pay button { border-color: var(--unpaid); color: var(--unpaid) }
 .dv-pay button[aria-pressed="true"] { background: var(--paid); border-color: var(--paid); color: #fff }
 .dv-share { border: 1.5px solid var(--fg); background: var(--fg); color: var(--bg); border-radius: 14px; padding: 13px; font: inherit; font-weight: 800; font-size: 15px; cursor: pointer }
+
+/* jour d'examen : plus compact */
+.dv-wrap { gap: 10px; padding-top: calc(env(safe-area-inset-top, 0px) + 10px) }
+.dv-top h2 { font-size: 16px }
+.dv-close { padding: 5px 11px; font-size: 13px }
+.dv-nav button { width: 34px; height: 34px; font-size: 19px }
+#dayDate { font-size: 16px } #dayDate small { font-size: 11.5px }
+.dv-prog { font-size: 12.5px }
+.dv-lieu { font-size: 13.5px; margin: 2px 0 6px }
+.dv-card { padding: 10px 12px; gap: 7px; border-radius: 14px; margin-bottom: 8px }
+.dv-name { font-size: 15.5px }
+.dv-acc { font-size: 12.5px } .dv-acc .avatar { width: 18px; height: 18px; font-size: 10px }
+.dv-com { font-size: 12px }
+.dv-res, .dv-pay { gap: 6px }
+.dv-res button, .dv-pay button { min-height: 36px; border-radius: 10px; font-size: 13.5px; border-width: 1.5px }
+.dv-share { padding: 10px; font-size: 13.5px; border-radius: 12px }
+#dayEntry button { padding: 9px 12px; font-size: 13.5px; border-radius: 12px }
+#dayEntry button.later { font-size: 12.5px }
+.dv-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+.dv-res button, .dv-pay button { min-height: 34px }
 </style>
 
 </head>
@@ -692,7 +712,7 @@ h1 { font-size: 30px !important }
   <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 16 déc. · objectif mois prochain</p>
+  <p class="version">Version du 16 déc. · jour d'examen plus petit</p>
 </div>
 </div>
 

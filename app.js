@@ -208,7 +208,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       nm.title = "Modifier"; if (canWrite) nm.onclick = () => openSheet(r);
       const acc = el("div", "dv-acc");
       if (r.accompagnateur) acc.append(avatar(r.accompagnateur), r.accompagnateur); else acc.append("Accompagnateur à définir");
-      c.append(nm, acc);
+      const hd = el("div", "dv-head"); hd.append(nm, acc); c.append(hd);
       if (r.commentaire) c.append(el("div", "dv-com", "💬 " + r.commentaire));
       if (canWrite) {
         const res = el("div", "dv-res");
