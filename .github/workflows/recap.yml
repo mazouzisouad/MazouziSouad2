@@ -1,0 +1,30 @@
+name: Récap du mois (le 1er, 10h)
+
+on:
+  schedule:
+    - cron: '0 8 1 * *'   # 10h à Paris en heure d'été
+    - cron: '0 9 1 * *'   # 10h à Paris en heure d'hiver
+  workflow_dispatch:       # bouton « Run workflow » pour recevoir le récap tout de suite
+
+permissions:
+  contents: read
+
+jobs:
+  recap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/elegant-cray-vh5fgk
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/recap.mjs
+        env:
+          ROBOT_EMAIL: ${{ secrets.ROBOT_EMAIL }}
+          ROBOT_PASSWORD: ${{ secrets.ROBOT_PASSWORD }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          SCHEDULE: ${{ github.event.schedule }}
+          EVENT: ${{ github.event_name }}
