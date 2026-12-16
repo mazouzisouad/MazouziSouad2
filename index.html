@@ -540,6 +540,17 @@ h1 { font-size: 30px !important }
 .bkbtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-start }
 .bkbtns button { font: inherit; font-size: 12px; font-weight: 800; border: 1px solid var(--line); background: transparent; color: var(--fg); border-radius: 99px; padding: 5px 10px; cursor: pointer }
 .bkbtns button.sure { background: var(--unpaid); border-color: var(--unpaid); color: #fff }
+
+/* Dictée et doublons */
+.voicebox { display: grid; gap: 6px; background: var(--bg); border: 1.5px dashed var(--line); border-radius: 14px; padding: 10px }
+.voicerow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: center }
+.voicerow input { font: inherit; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--card); color: var(--fg) }
+.voicerow .btn { padding: 8px 10px !important; white-space: nowrap }
+#voiceBtn.on { background: var(--unpaid) !important; border-color: var(--unpaid) !important; color: #fff !important }
+#voiceMsg { margin: 0; font-size: 12.5px }
+.duphint { margin: -6px 0 0; color: var(--later); font-weight: 700; font-size: 13px }
+.pill.dup { background: transparent !important; color: var(--later) !important; border: 1px solid var(--later); font-size: 11px !important }
+@media (max-width: 480px) { .voicerow { grid-template-columns: 1fr 1fr } .voicerow input { grid-column: 1 / -1; grid-row: 1 } }
 </style>
 
 </head>
@@ -598,7 +609,7 @@ h1 { font-size: 30px !important }
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 15 déc. · sauvegardes</p>
+  <p class="version">Version du 16 déc. · dictée et doublons</p>
 </div>
 </div>
 
@@ -606,7 +617,12 @@ h1 { font-size: 30px !important }
 <div class="overlay" id="overlay" hidden>
   <form class="sheet" id="sheet" autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <h2 id="sheetTitle">Nouvel examen</h2>
+    <div class="voicebox" id="voiceBox">
+      <div class="voicerow"><button type="button" class="btn" id="voiceBtn">🎙️ Dicter</button><input id="voiceText" placeholder="Ex. : Karim Benali le 12 à Bobigny avec Manel" autocomplete="off"><button type="button" class="btn" id="voiceFill">Remplir</button></div>
+      <p class="hint" id="voiceMsg" role="status"></p>
+    </div>
     <label class="field"><span>Élève (vous pouvez le mettre plus tard)</span><input id="eleve" maxlength="80" placeholder="Prénom et nom"></label>
+    <p class="duphint" id="dupHint" role="status" hidden></p>
     <div class="field"><span>Accompagnateur (vous pouvez le mettre plus tard)</span><div class="chips" id="accChips"></div></div>
     <div class="field"><span>Lieu</span><div class="chips" id="lieuChips"></div></div>
     <label class="field"><span>Date</span><input id="date" type="date"></label>

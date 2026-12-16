@@ -603,6 +603,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const who = el("div", "who");
     const nr = el("div", "name-row");
     nr.append(el("span", "name" + (noName(r) ? " tbd" : ""), nameOf(r)));
+    if (!isPast && doublons(r).length) nr.append(el("span", "pill dup", "⚠️ inscrit " + (doublons(r).length + 1) + " fois"));
     if (!isPast) {
       const n = daysUntil(r.date);
       nr.append(el("span", "count" + (n === 0 ? " today" : n <= 3 ? " hot" : ""), n === 0 ? "Aujourd'hui !" : n === 1 ? "Demain" : "J-" + n));
@@ -904,6 +905,100 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   $("movePlus").onclick = () => { $("moveDate").value = shiftDate($("moveDate").value || moveRow.date, 1); };
   $("moveBtn").onclick = () => { if (sheetRow) openMove(sheetRow); };
 
+  // ---------- alerte doublon ----------
+  // Autres examens à venir du même élève (même carnet), sans résultat, en ignorant l'examen en cours d'édition
+  function doublons(r, eleve, ignoreId) {
+    const n = norm(eleve !== undefined ? eleve : r && r.eleve);
+    if (!n) return [];
+    const type = r ? (r.type === "B" ? "B" : "") : (mode === "B" ? "B" : "");
+    const id = ignoreId !== undefined ? ignoreId : r && r.id, today = todayStr();
+    return allRows.filter(x => x.id !== id && (x.type === "B" ? "B" : "") === type && norm(x.eleve) === n && x.date >= today && !x.resultat);
+  }
+  const dateTxt = (iso) => { const d = parse(iso); return DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()]; };
+  function majDoublon() {
+    const list = doublons(null, $("eleve").value, editingId);
+    const box = $("dupHint");
+    box.hidden = !list.length;
+    if (list.length) box.textContent = "⚠️ Déjà inscrit : " + list.map(x => dateTxt(x.date) + (x.lieu ? " à " + x.lieu : "")).join(", ");
+    dupArmed = false;
+  }
+  let dupArmed = false;
+
+  // ---------- ajouter à la voix (ou en tapant une phrase) ----------
+  const MOIS_N = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+  const JOURS_N = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+  const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const MOTS_NOMBRES = { "premier": 1, "un": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8, "neuf": 9, "dix": 10, "onze": 11, "douze": 12, "treize": 13, "quatorze": 14, "quinze": 15, "seize": 16, "dix-sept": 17, "dix-huit": 18, "dix-neuf": 19, "vingt": 20, "vingt et un": 21, "vingt-et-un": 21, "vingt-deux": 22, "vingt-trois": 23, "vingt-quatre": 24, "vingt-cinq": 25, "vingt-six": 26, "vingt-sept": 27, "vingt-huit": 28, "vingt-neuf": 29, "trente": 30, "trente et un": 31, "trente-et-un": 31 };
+  function lirePhrase(phrase) {
+    let t = " " + norm(phrase).replace(/[,.;!?]/g, " ").replace(/\s+/g, " ") + " ";
+    const res = {};
+    // nombres écrits en lettres (« le douze ») -> chiffres
+    Object.keys(MOTS_NOMBRES).sort((a, b) => b.length - a.length).forEach(w => { t = t.replace(new RegExp(" (le |du )" + w + " ", "g"), " $1" + MOTS_NOMBRES[w] + " "); });
+    // lieu et accompagnateur : on cherche les noms connus
+    LIEUX.slice().sort((a, b) => b.length - a.length).forEach(l => { const n = norm(l); if (!res.lieu && t.includes(" " + n + " ")) { res.lieu = l; t = t.replace(" " + n + " ", " "); } });
+    ACCS.slice().sort((a, b) => b.length - a.length).forEach(a => { const n = norm(a); if (!res.acc && t.includes(" " + n + " ")) { res.acc = a; t = t.replace(" " + n + " ", " "); } });
+    // date
+    const now = new Date(); now.setHours(12, 0, 0, 0);
+    let m;
+    if (/ apres[- ]demain /.test(t)) { const d = new Date(now); d.setDate(d.getDate() + 2); res.date = iso(d); t = t.replace(/ apres[- ]demain /, " "); }
+    else if (/ demain /.test(t)) { const d = new Date(now); d.setDate(d.getDate() + 1); res.date = iso(d); t = t.replace(/ demain /, " "); }
+    else if (/ aujourd ?hui /.test(t)) { res.date = iso(now); t = t.replace(/ aujourd ?hui /, " "); }
+    else if ((m = t.match(/ (\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))? /))) {
+      let y = m[3] ? +m[3] : now.getFullYear(); if (y < 100) y += 2000;
+      const d = new Date(y, +m[2] - 1, +m[1], 12); if (!m[3] && d < now) d.setFullYear(y + 1);
+      res.date = iso(d); t = t.replace(m[0], " ");
+    } else if ((m = t.match(/ (?:le |du )?(?:(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) )?(\d{1,2})(?:er)?(?: (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))?(?: (\d{4}))? /))) {
+      const jour = +m[2];
+      if (jour >= 1 && jour <= 31) {
+        let y = m[4] ? +m[4] : now.getFullYear(), mo = m[3] ? MOIS_N.indexOf(m[3]) : now.getMonth();
+        let d = new Date(y, mo, jour, 12);
+        if (!m[3] && d < now) d = new Date(y, mo + 1, jour, 12);
+        else if (m[3] && !m[4] && d < now) d = new Date(y + 1, mo, jour, 12);
+        res.date = iso(d); t = t.replace(m[0], " ");
+      }
+    } else if ((m = t.match(/ (?:le |ce )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain)? /))) {
+      const d = new Date(now); const k = JOURS_N.indexOf(m[1]);
+      do { d.setDate(d.getDate() + 1); } while (d.getDay() !== k);
+      res.date = iso(d); t = t.replace(m[0], " ");
+    }
+    // ce qui reste = le nom de l'élève
+    const vides = new Set(["le", "la", "les", "l", "a", "au", "aux", "avec", "examen", "exam", "pour", "date", "centre", "de", "du", "des", "d", "et", "en", "sur", "chez", "passe", "passera", "eleve", "accompagnateur", "accompagne", "par", "lieu", "un", "une", "nouvel", "nouveau", "mettre", "ajoute", "ajouter", "inscrire", "prochain"]);
+    const mots = t.trim().split(" ").filter(w => w && !vides.has(w));
+    if (mots.length) {
+      // on reprend l'écriture d'origine (accents, majuscules) quand c'est possible
+      const orig = phrase.replace(/[,.;!?]/g, " ").split(/\s+/).filter(Boolean);
+      const nom = mots.map(w => { const o = orig.find(x => norm(x) === w); const v = o || w; return v.charAt(0).toUpperCase() + v.slice(1); });
+      res.eleve = nom.join(" ");
+    }
+    return res;
+  }
+  function appliquerPhrase(phrase) {
+    const r = lirePhrase(phrase), faits = [];
+    if (r.eleve) { $("eleve").value = r.eleve; faits.push("élève"); }
+    if (r.acc) { selAcc = r.acc; faits.push("accompagnateur"); }
+    if (r.lieu) { selLieu = r.lieu; faits.push("lieu"); }
+    if (r.date) { $("date").value = r.date; faits.push("date"); }
+    drawChips(); majDoublon();
+    $("voiceMsg").textContent = faits.length ? "✓ Rempli : " + faits.join(", ") + ". Vérifiez puis touchez Ajouter." : "Je n'ai rien reconnu. Exemple : « Karim Benali le 12 à Bobigny avec Manel ».";
+  }
+  let reco = null;
+  function dicter() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { $("voiceText").focus(); $("voiceMsg").textContent = "Touchez le micro 🎤 du clavier pour dicter, puis « Remplir »."; return; }
+    if (reco) { reco.stop(); return; }
+    reco = new SR(); reco.lang = "fr-FR"; reco.interimResults = true; reco.maxAlternatives = 1;
+    $("voiceBtn").classList.add("on"); $("voiceBtn").textContent = "⏹️ Arrêter"; $("voiceMsg").textContent = "Je vous écoute…";
+    let fin = "";
+    reco.onresult = (e) => { let txt = ""; for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript; $("voiceText").value = txt; if (e.results[e.results.length - 1].isFinal) fin = txt; };
+    reco.onerror = (e) => { $("voiceMsg").textContent = e.error === "not-allowed" ? "Micro refusé : autorisez le micro dans les réglages, ou utilisez le micro du clavier." : "Je n'ai pas bien entendu, réessayez."; };
+    reco.onend = () => { reco = null; $("voiceBtn").classList.remove("on"); $("voiceBtn").textContent = "🎙️ Dicter"; const v = fin || $("voiceText").value; if (v.trim()) appliquerPhrase(v); };
+    try { reco.start(); } catch (e) { reco = null; }
+  }
+  $("voiceBtn").onclick = dicter;
+  $("voiceFill").onclick = () => appliquerPhrase($("voiceText").value);
+  $("voiceText").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); appliquerPhrase($("voiceText").value); } });
+  $("eleve").addEventListener("input", majDoublon);
+
   function openSheet(r) {
     editingId = r ? r.id : null; delArmed = false;
     $("eleve").value = r ? r.eleve : "";
@@ -916,10 +1011,12 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     $("saveBtn").textContent = r ? "Enregistrer" : "Ajouter";
     $("delBtn").hidden = !r; $("delBtn").classList.remove("sure"); $("delBtn").textContent = "Supprimer";
     $("formMsg").textContent = "";
+    $("voiceBox").hidden = !!r; $("voiceText").value = ""; $("voiceMsg").textContent = "";
     places = 1; $("placesField").hidden = !!r; $("placesN").textContent = "1";
     $("addSameBtn").hidden = !r; $("moveBtn").hidden = !r; sheetRow = r || null;
     drawChips();
     $("overlay").hidden = false;
+    majDoublon();
     if (r && incomplet(r) && noName(r)) setTimeout(() => $("eleve").focus(), 50);
   }
   let places = 1, sheetRow = null;
@@ -1013,6 +1110,13 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     }
     const missing = [!data.lieu && "le lieu", !data.date && "la date"].filter(Boolean);
     if (missing.length) { $("formMsg").textContent = "Il manque " + missing.join(", ") + "."; return; }
+    const dup = doublons(null, data.eleve, editingId).filter(x => x.date !== data.date || true);
+    if (dup.length && !dupArmed && data.date >= todayStr()) {
+      dupArmed = true;
+      $("formMsg").textContent = "⚠️ " + data.eleve + " est déjà inscrit(e) le " + dup.map(x => dateTxt(x.date) + (x.lieu ? " à " + x.lieu : "")).join(", ") + ". Touchez encore « " + $("saveBtn").textContent + " » pour confirmer.";
+      return;
+    }
+    dupArmed = false;
     $("saveBtn").disabled = true;
     try {
       if (editingId) { await col.doc(editingId).update(Object.assign(data, { modifieLe: firebase.firestore.FieldValue.serverTimestamp() })); toast("Modifié ✓"); }
