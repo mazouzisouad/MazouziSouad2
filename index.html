@@ -653,6 +653,24 @@ h1 { font-size: 30px !important }
 .dv-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
 .dv-res button, .dv-pay button { min-height: 34px }
 .goal-next.blk { display: block } .goal-next .goal-bar { height: 8px; margin: 6px 0 4px } .goal-next.done .goal-bar span { background: #2f7d4f } .goal-next .goal-sub { font-size: 12px } .goal-next.done .goal-sub { color: #2f7d4f; font-weight: 700 }
+
+/* absences des accompagnateurs */
+.chip.absent { opacity: .55; border-style: dashed !important }
+.abshint { color: #b4532a }
+.pill.absp { background: #fbe9dd; color: #9a3d12; border: 1px solid #e8b996; font-size: 11.5px; padding: 1px 7px; border-radius: 999px; font-weight: 700; white-space: nowrap }
+.absadd { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px dashed var(--line) }
+.absadd select, .absadd input { width: 100%; padding: 8px 9px; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; font-size: 15px; background: var(--card); color: var(--fg); min-width: 0 }
+.absadd select, .absadd input[maxlength], .absadd .btn { grid-column: 1 / -1 }
+.absadd label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); min-width: 0 }
+/* décoration de saison */
+.saison-ic { font-size: .7em; margin-left: 4px; vertical-align: middle }
+.saison-opt { display: flex; align-items: center; gap: 8px; font-size: 14px }
+.saison-opt input { width: 18px; height: 18px }
+.saison-fall { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden }
+.saison-fall span { position: absolute; top: -30px; opacity: .85; animation-name: tombe; animation-timing-function: linear; animation-fill-mode: forwards }
+@keyframes tombe { 0% { transform: translateY(0) rotate(0) } 100% { transform: translateY(105vh) rotate(260deg); opacity: 0 } }
+@media (prefers-color-scheme: dark) { .pill.absp { background: #4a2a1a; color: #f7c9a8; border-color: #7a4528 } .abshint { color: #f0a77c } }
+#listeAbs .lline { display: flex; align-items: center; gap: 8px } #listeAbs .lname { white-space: nowrap; flex: none } #listeAbs .lused { flex: 1; min-width: 0; font-size: 12.5px; text-align: right }
 </style>
 
 </head>
@@ -687,7 +705,7 @@ h1 { font-size: 30px !important }
         <button class="mode" role="tab" id="modeExam" aria-selected="true">📋 Examens</button>
         <button class="mode" role="tab" id="modeB" aria-selected="false">🅱️ Dates B</button>
       </div>
-      <h1 id="appTitle">Dates d'examen <span class="car" aria-hidden="true">🚗</span></h1>
+      <h1 id="appTitle">Dates d'examen <span class="car" aria-hidden="true">🚗</span><span class="saison-ic" id="saisonIc" aria-hidden="true"></span></h1>
       <p class="summary" id="summary">Chargement…</p>
       <div class="searchbar">
         <span aria-hidden="true">🔍</span>
@@ -713,7 +731,7 @@ h1 { font-size: 30px !important }
   <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 16 déc. · jauge du mois prochain</p>
+  <p class="version">Version du 16 déc. · absences + saison</p>
 </div>
 </div>
 
@@ -728,6 +746,7 @@ h1 { font-size: 30px !important }
     <label class="field"><span>Élève (vous pouvez le mettre plus tard)</span><input id="eleve" maxlength="80" placeholder="Prénom et nom"></label>
     <p class="duphint" id="dupHint" role="status" hidden></p>
     <div class="field"><span>Accompagnateur (vous pouvez le mettre plus tard)</span><div class="chips" id="accChips"></div></div>
+    <p class="duphint abshint" id="absHint" role="status" hidden></p>
     <div class="field"><span>Lieu</span><div class="chips" id="lieuChips"></div></div>
     <label class="field"><span>Date</span><input id="date" type="date"></label>
     <div class="field" id="placesField"><span>Nombre de places (examens réservés à cette date)</span>
@@ -749,10 +768,17 @@ h1 { font-size: 30px !important }
 </div>
 <div class="overlay" id="listesOverlay" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="listesTitle">
-    <h2 id="listesTitle">Accompagnateurs et lieux</h2>
+    <h2 id="listesTitle">Réglages</h2>
     <p class="hint">Ajoutez ou retirez des noms. Les examens déjà enregistrés gardent leur accompagnateur et leur lieu.</p>
     <div class="field"><span>Accompagnateurs</span><div id="listeAccs" class="llist"></div></div>
     <div class="field"><span>Lieux</span><div id="listeLieux" class="llist"></div></div>
+    <div class="field"><span>Absences des accompagnateurs</span>
+      <p class="hint">Notez quand un accompagnateur n'est pas disponible (congés, malade…). L'appli vous prévient si vous le mettez sur un examen ce jour-là.</p>
+      <div id="listeAbs" class="llist"></div>
+    </div>
+    <div class="field"><span>Décoration</span>
+      <label class="saison-opt"><input type="checkbox" id="saisonChk"> Décoration de saison (<span id="saisonNom"></span>)</label>
+    </div>
     <div class="field"><span>Sauvegardes</span>
       <p class="hint">Une copie de tous les examens est faite automatiquement chaque dimanche (les 12 dernières sont gardées). Vous pouvez aussi en faire une maintenant.</p>
       <button type="button" class="btn" id="saveNowBtn">💾 Sauvegarder maintenant</button>

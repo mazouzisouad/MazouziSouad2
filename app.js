@@ -219,6 +219,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       nm.title = "Modifier"; if (canWrite) nm.onclick = () => openSheet(r);
       const acc = el("div", "dv-acc");
       if (r.accompagnateur) acc.append(avatar(r.accompagnateur), r.accompagnateur); else acc.append("Accompagnateur à définir");
+      if (absence(r.accompagnateur, r.date)) acc.append(el("span", "pill absp", "🙅 absent(e)"));
       const hd = el("div", "dv-head"); hd.append(nm, acc); c.append(hd);
       if (r.commentaire) c.append(el("div", "dv-com", "💬 " + r.commentaire));
       if (canWrite) {
@@ -805,6 +806,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const nr = el("div", "name-row");
     nr.append(el("span", "name" + (noName(r) ? " tbd" : ""), nameOf(r)));
     if (!isPast && doublons(r).length) nr.append(el("span", "pill dup", "⚠️ inscrit " + (doublons(r).length + 1) + " fois"));
+    if (!isPast && absence(r.accompagnateur, r.date)) { const pa = el("span", "pill absp", "🙅 " + r.accompagnateur + " absent(e)"); pa.title = absTxt(absence(r.accompagnateur, r.date)); nr.append(pa); }
     if (!isPast) {
       const n = daysUntil(r.date);
       nr.append(el("span", "count" + (n === 0 ? " today" : n <= 3 ? " hot" : ""), n === 0 ? "Aujourd'hui !" : n === 1 ? "Demain" : "J-" + n));
@@ -886,6 +888,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (withAvatar) b.append(avatar(o));
       b.append(withAvatar ? o : "📍 " + o);
       b.setAttribute("aria-pressed", o === selected ? "true" : "false");
+      b.dataset.v = o;
       b.onclick = () => onPick(o);
       box.append(b);
     });
@@ -897,6 +900,9 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       addChip("accChips", "accs", "Nouvel accompagnateur", (v) => { selAcc = v; });
       addChip("lieuChips", "lieux", "Nouveau lieu", (v) => { selLieu = v; });
     }
+    const dt = $("date").value;
+    $("accChips").querySelectorAll("[data-v]").forEach(b => { if (absence(b.dataset.v, dt)) { b.classList.add("absent"); b.title = "Absent(e) ce jour-là"; b.append(el("span", "abs-ic", " 🙅")); } });
+    majAbsence();
   }
   // Petit bouton « ＋ » à la fin des choix : ajoute un accompagnateur ou un lieu à la liste
   function addChip(boxId, champ, ph, onAdded) {
@@ -1106,6 +1112,76 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   $("movePlus").onclick = () => { $("moveDate").value = shiftDate($("moveDate").value || moveRow.date, 1); };
   $("moveBtn").onclick = () => { if (sheetRow) openMove(sheetRow); };
 
+  // ---------- absences des accompagnateurs ----------
+  let INDISPOS = [], absArmed = false, absDelArmed = "";
+  function absence(acc, date) {
+    if (!acc || !date) return null;
+    return INDISPOS.find(a => a.acc === acc && a.du <= date && date <= a.au) || null;
+  }
+  const absPeriode = (a) => a.du === a.au ? "le " + dateTxtA(a.du) : "du " + dateTxtA(a.du) + " au " + dateTxtA(a.au);
+  const dateTxtA = (iso) => { const d = parse(iso); return DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()]; };
+  const absTxt = (a) => a.acc + " est absent(e) " + absPeriode(a) + (a.motif ? " (" + a.motif + ")" : "");
+  function majAbsence() {
+    const a = absence(selAcc, $("date").value), box = $("absHint");
+    box.hidden = !a; if (a) box.textContent = "🙅 " + absTxt(a);
+    absArmed = false;
+  }
+  async function sauverAbsences(liste) {
+    const t = todayStr();
+    const propre = liste.filter(a => a.au >= t).sort((x, y) => x.du.localeCompare(y.du)).slice(0, 100);
+    INDISPOS = propre; drawAbsences(); render();
+    try { await absRef.set({ liste: propre }); return true; }
+    catch (e) { toast(/permission/i.test(String(e && (e.code + e.message))) ? "Publiez les nouvelles règles Firebase pour les absences" : "Absence non enregistrée, réessayez"); return false; }
+  }
+  function drawAbsences() {
+    const box = $("listeAbs"); if (!box) return; box.replaceChildren();
+    const t = todayStr();
+    const liste = INDISPOS.filter(a => a.au >= t);
+    if (!liste.length) box.append(el("p", "hint", "Aucune absence prévue."));
+    liste.forEach((a, i) => {
+      const line = el("div", "lline");
+      const name = el("span", "lname"); name.append(avatar(a.acc), a.acc);
+      const key = a.acc + a.du + a.au;
+      line.append(name, el("span", "lused", (a.du === a.au ? dateTxtA(a.du) : dateTxtA(a.du) + " → " + dateTxtA(a.au)) + (a.motif ? " · " + a.motif : "")));
+      if (canWrite) {
+        const armed = absDelArmed === key;
+        const del = el("button", "ldel" + (armed ? " sure" : ""), armed ? "Retirer ?" : "×"); del.type = "button";
+        del.setAttribute("aria-label", "Retirer l'absence de " + a.acc);
+        del.onclick = async () => {
+          if (absDelArmed !== key) { absDelArmed = key; drawAbsences(); return; }
+          absDelArmed = "";
+          if (await sauverAbsences(INDISPOS.filter(x => x !== a))) toast("Absence retirée");
+        };
+        line.append(del);
+      }
+      box.append(line);
+    });
+    if (!canWrite) return;
+    const f = el("div", "absadd");
+    const sel = el("select"); sel.setAttribute("aria-label", "Accompagnateur absent");
+    ACCS.forEach(v => { const o = el("option", null, v); o.value = v; sel.append(o); });
+    const du = el("input"); du.type = "date"; du.value = t; du.setAttribute("aria-label", "Absent à partir du");
+    const au = el("input"); au.type = "date"; au.value = t; au.setAttribute("aria-label", "Absent jusqu'au");
+    du.addEventListener("change", () => { if (!au.value || au.value < du.value) au.value = du.value; });
+    const motif = el("input"); motif.maxLength = 40; motif.placeholder = "Motif (facultatif)"; motif.setAttribute("aria-label", "Motif");
+    const ok = el("button", "btn main", "Ajouter l'absence"); ok.type = "button";
+    const l1 = el("label", null); l1.append(el("span", null, "Du"), du);
+    const l2 = el("label", null); l2.append(el("span", null, "Au"), au);
+    ok.onclick = async () => {
+      if (!sel.value || !isDate(du.value) || !isDate(au.value)) { toast("Choisissez l'accompagnateur et les dates"); return; }
+      if (au.value < du.value) { toast("La date de fin est avant la date de début"); return; }
+      if (au.value < t) { toast("Cette absence est déjà passée"); return; }
+      const a = { acc: sel.value, du: du.value, au: au.value };
+      if (motif.value.trim()) a.motif = motif.value.trim().slice(0, 40);
+      if (await sauverAbsences(INDISPOS.concat([a]))) {
+        const n = modeRows.concat().filter(r => r.accompagnateur === a.acc && r.date >= a.du && r.date <= a.au).length;
+        toast(n ? "⚠️ " + a.acc + " a déjà " + n + " examen" + (n > 1 ? "s" : "") + " pendant cette absence" : "Absence ajoutée ✓");
+      }
+    };
+    f.append(sel, l1, l2, motif, ok);
+    box.append(f);
+  }
+
   // ---------- alerte doublon ----------
   // Autres examens à venir du même élève (même carnet), sans résultat, en ignorant l'examen en cours d'édition
   function doublons(r, eleve, ignoreId) {
@@ -1277,9 +1353,11 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     else $("installOverlay").hidden = false;
   };
   $("installClose").onclick = () => { $("installOverlay").hidden = true; };
-  $("listesBtn").onclick = () => { listeArmed = ""; drawListes(); restoreArmed = ""; chargerSauvegardes(); $("listesOverlay").hidden = false; };
+  $("listesBtn").onclick = () => { listeArmed = ""; absDelArmed = ""; drawListes(); drawAbsences(); majSaisonBox(); restoreArmed = ""; chargerSauvegardes(); $("listesOverlay").hidden = false; };
   $("saveNowBtn").onclick = async () => { $("saveNowBtn").disabled = true; await sauvegarder("manuelle"); $("saveNowBtn").disabled = false; chargerSauvegardes(); };
   $("listesClose").onclick = () => { $("listesOverlay").hidden = true; };
+  $("date").addEventListener("change", () => drawChips());
+  $("date").addEventListener("input", () => drawChips());
   $("listesOverlay").addEventListener("click", (e) => { if (e.target === $("listesOverlay")) $("listesOverlay").hidden = true; });
   $("search").addEventListener("input", () => { $("searchClear").hidden = !$("search").value; render(); });
   $("searchClear").onclick = () => { $("search").value = ""; $("searchClear").hidden = true; render(); $("search").focus(); };
@@ -1318,6 +1396,13 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       return;
     }
     dupArmed = false;
+    const ab = absence(data.accompagnateur, data.date);
+    if (ab && !absArmed) {
+      absArmed = true;
+      $("formMsg").textContent = "🙅 " + absTxt(ab) + ". Touchez encore « " + $("saveBtn").textContent + " » pour confirmer quand même.";
+      return;
+    }
+    absArmed = false;
     $("saveBtn").disabled = true;
     try {
       if (editingId) { await col.doc(editingId).update(Object.assign(data, { modifieLe: firebase.firestore.FieldValue.serverTimestamp() })); toast("Modifié ✓"); }
@@ -1353,14 +1438,53 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   }
 
   // ---------- connexion et données (Firebase) ----------
-  let fs = null, auth = null, unsub = null, unsubListes = null, listesRef = null, unsubObj = null, objRef = null;
+  let fs = null, auth = null, unsub = null, unsubListes = null, listesRef = null, unsubObj = null, objRef = null, unsubAbs = null, absRef = null;
   function showLogin(text) {
     $("app").hidden = true; $("login").hidden = false; $("fab").hidden = true;
     $("loginMsg").textContent = text || "";
   }
+  // ---------- décoration de saison ----------
+  function saison(d) {
+    const m = d.getMonth() + 1;
+    if (m === 12) return { ic: "🎄", fall: ["❄️", "❄️", "✨"], nom: "hiver" };
+    if (m <= 2) return { ic: "❄️", fall: ["❄️", "❄️", "⛄"], nom: "hiver" };
+    if (m <= 5) return { ic: "🌸", fall: ["🌸", "🌸", "🌷"], nom: "printemps" };
+    if (m <= 8) return { ic: "☀️", fall: ["✨", "🌴", "✨"], nom: "été" };
+    return { ic: "🍂", fall: ["🍂", "🍁", "🍂"], nom: "automne" };
+  }
+  const saisonOn = () => { try { return localStorage.getItem("saison") !== "off"; } catch (e) { return true; } };
+  let saisonFaite = false;
+  function decoSaison() {
+    const sp = $("saisonIc"), s = saison(new Date());
+    sp.textContent = saisonOn() ? " " + s.ic : "";
+    if (!saisonOn() || saisonFaite) return;
+    saisonFaite = true;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const zone = el("div", "saison-fall"); zone.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 14; i++) {
+      const f = el("span", null, s.fall[i % s.fall.length]);
+      f.style.left = (Math.random() * 96) + "%";
+      f.style.animationDelay = (Math.random() * 2.5) + "s";
+      f.style.animationDuration = (4 + Math.random() * 3) + "s";
+      f.style.fontSize = (12 + Math.random() * 10) + "px";
+      zone.append(f);
+    }
+    document.body.append(zone);
+    setTimeout(() => zone.remove(), 10000);
+  }
+  function majSaisonBox() {
+    const c = $("saisonChk"); c.checked = saisonOn();
+    $("saisonNom").textContent = saison(new Date()).nom + " " + saison(new Date()).ic;
+  }
+  $("saisonChk").addEventListener("change", (e) => {
+    try { localStorage.setItem("saison", e.target.checked ? "on" : "off"); } catch (err) {}
+    saisonFaite = !e.target.checked ? true : false; decoSaison();
+  });
+
   function showApp(user) {
     $("login").hidden = true; $("app").hidden = false; $("fab").hidden = !canWrite;
     $("userMail").textContent = user.email || "";
+    decoSaison();
   }
   function startCloud() {
     const cfg = window.FIREBASE_CONFIG;
@@ -1372,6 +1496,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (unsub) { unsub(); unsub = null; }
       if (unsubListes) { unsubListes(); unsubListes = null; }
       if (unsubObj) { unsubObj(); unsubObj = null; }
+      if (unsubAbs) { unsubAbs(); unsubAbs = null; }
+      INDISPOS = [];
       OBJ = {};
       rows = []; loaded = false; col = null;
       if (!u) { fermerJour(); showLogin(""); return; }
@@ -1386,6 +1512,14 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         if (loaded) { drawAccTabs(); render(); }
         if (!$("overlay").hidden) drawChips();
         if (!$("listesOverlay").hidden) drawListes();
+      }, () => {});
+      absRef = fs.collection("reglages").doc("indispos");
+      unsubAbs = absRef.onSnapshot((d) => {
+        const v = d.exists ? d.data() : null;
+        INDISPOS = (v && Array.isArray(v.liste)) ? v.liste.filter(a => a && typeof a.acc === "string" && isDate(a.du) && isDate(a.au)) : [];
+        if (loaded) render();
+        if (!$("overlay").hidden) drawChips();
+        if (!$("listesOverlay").hidden) drawAbsences();
       }, () => {});
       objRef = fs.collection("reglages").doc("objectifs");
       unsubObj = objRef.onSnapshot((d) => {
