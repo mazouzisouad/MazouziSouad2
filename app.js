@@ -138,9 +138,19 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (goalEdit === suiv) nx.append(goalForm(suiv, objS, mot));
     else {
       const t = el("span", "goal-t");
-      if (objS) t.append("📅 Objectif " + deMois(suiv) + " : ", el("b", null, nS + " / " + objS), " élèves déjà inscrits");
-      else t.append("📅 " + MONTHS_FULL[Number(suiv.slice(5, 7)) - 1] + " : " + nS + " élève" + (nS > 1 ? "s" : "") + " déjà inscrit" + (nS > 1 ? "s" : "") + ", pas encore d'objectif");
-      nx.append(t, editBtn(suiv, objS ? "✏️" : "Fixer"));
+      if (objS) {
+        const pctS = Math.min(100, Math.round(nS * 100 / objS));
+        nx.classList.add("blk"); if (nS >= objS) nx.classList.add("done");
+        t.append("📅 Objectif " + deMois(suiv) + " : ", el("b", null, nS + " / " + objS), " élèves déjà inscrits");
+        const top = el("div", "goal-top"); top.append(t, el("span", "goal-pct", pctS + " %"), editBtn(suiv, "✏️"));
+        const bar = el("div", "goal-bar"); const fill = el("span"); fill.style.width = pctS + "%"; bar.append(fill);
+        bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-valuenow", String(pctS)); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100");
+        const resteS = objS - nS;
+        nx.append(top, bar, el("div", "goal-sub", resteS > 0 ? "Encore " + resteS + " pour l'atteindre" : "Objectif atteint 🎉"));
+      } else {
+        t.append("📅 " + MONTHS_FULL[Number(suiv.slice(5, 7)) - 1] + " : " + nS + " élève" + (nS > 1 ? "s" : "") + " déjà inscrit" + (nS > 1 ? "s" : "") + ", pas encore d'objectif");
+        nx.append(t, editBtn(suiv, "Fixer"));
+      }
     }
     box.append(nx);
   }
