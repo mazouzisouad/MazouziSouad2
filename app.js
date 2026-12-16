@@ -551,6 +551,29 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   }
 
   // ---------- vue « Par accompagnateur » ----------
+  // Taux de réussite : examens avec un résultat noté (réussi / échec)
+  function taux(items) {
+    const ok = items.filter(r => r.resultat === "reussi").length, ko = items.filter(r => r.resultat === "echec").length, n = ok + ko;
+    return n ? { ok, ko, n, pct: Math.round(ok * 100 / n) } : null;
+  }
+  // Classement (centres ou accompagnateurs) par taux de réussite, avec une barre
+  function classement(groups, parLieu) {
+    const lignes = groups.map(([n, items]) => [n, taux(items)]).filter(([, t]) => t).sort((a, b) => b[1].pct - a[1].pct || b[1].n - a[1].n);
+    const box = el("section", "month rank");
+    const head = el("div", "month-head");
+    head.append(el("h2", null, parLieu ? "🏆 Réussite par centre" : "🏆 Réussite par accompagnateur"));
+    const glob = taux(rows); if (glob) head.append(el("span", "pill nextp", "Global : " + glob.pct + " % (" + glob.ok + "/" + glob.n + ")"));
+    box.append(head);
+    if (!lignes.length) { box.append(el("p", "hint", "Le classement apparaîtra dès que vous aurez noté des résultats (✓ Réussi / ✗ Échec).")); return box; }
+    lignes.forEach(([n, t], i) => {
+      const line = el("div", "rankline");
+      const nom = el("span", "rankname"); nom.append(el("b", null, (i === 0 ? "🥇 " : i === 1 ? "🥈 " : i === 2 ? "🥉 " : "") + (parLieu ? "📍 " : "")), n);
+      const bar = el("span", "rankbar"); const fill = el("i", t.pct >= 60 ? "ok" : t.pct >= 40 ? "mid" : "ko"); fill.style.width = t.pct + "%"; bar.append(fill);
+      line.append(nom, bar, el("span", "rankpct", t.pct + " %"), el("span", "rankn", t.ok + (t.ok > 1 ? " réussis" : " réussi") + " · " + t.ko + (t.ko > 1 ? " échecs" : " échec")));
+      box.append(line);
+    });
+    return box;
+  }
   function renderAccs(list, today, parLieu) {
     if (rows.length) foldTools(list);
     if (!rows.length) {
@@ -563,6 +586,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const groups = names.map(n => [n, rows.filter(r => r[champ] === n)]);
     const sans = rows.filter(r => !(r[champ] && r[champ].trim()));
     if (sans.length) groups.push(["", sans]);
+    list.append(classement(groups.filter(([n]) => n), parLieu));
     groups.forEach(([name, items]) => {
       const next = items.filter(r => r.date >= today).sort((a, b) => a.date.localeCompare(b.date));
       const past = items.filter(r => r.date < today).sort((a, b) => b.date.localeCompare(a.date));
@@ -574,6 +598,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       const stats = el("div", "month-stats");
       if (!parLieu && name) stats.append(el("span", "pill nextp", items.length + " au total"));
       stats.append(el("span", "pill", next.length ? next.length + " à venir" : "Aucun à venir"));
+      const tx = taux(items); if (tx) stats.append(el("span", "pill " + (tx.pct >= 60 ? "res-ok" : tx.pct >= 40 ? "tbdp" : "res-ko"), "🎯 " + tx.pct + " % de réussite (" + tx.ok + "/" + tx.n + ")"));
       if (past.length) stats.append(el("span", "pill", past.length + " passé" + (past.length > 1 ? "s" : "")));
       head.append(title, stats);
       box.append(head);

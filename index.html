@@ -551,6 +551,16 @@ h1 { font-size: 30px !important }
 .duphint { margin: -6px 0 0; color: var(--later); font-weight: 700; font-size: 13px }
 .pill.dup { background: transparent !important; color: var(--later) !important; border: 1px solid var(--later); font-size: 11px !important }
 @media (max-width: 480px) { .voicerow { grid-template-columns: 1fr 1fr } .voicerow input { grid-column: 1 / -1; grid-row: 1 } }
+
+/* Classement de réussite */
+.rank { display: grid; gap: 8px }
+.rankline { display: grid; grid-template-columns: minmax(0, 1fr) 3.2em; grid-template-areas: "nom pct" "bar bar" "n n"; gap: 3px 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line) }
+.rankname { grid-area: nom; font-weight: 800; overflow-wrap: anywhere }
+.rankpct { grid-area: pct; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums }
+.rankbar { grid-area: bar; height: 8px; background: var(--bg); border-radius: 99px; overflow: hidden }
+.rankbar i { display: block; height: 100%; border-radius: 99px }
+.rankbar i.ok { background: var(--paid) } .rankbar i.mid { background: var(--later) } .rankbar i.ko { background: var(--unpaid) }
+.rankn { grid-area: n; color: var(--muted); font-size: 12px }
 </style>
 
 </head>
@@ -609,7 +619,7 @@ h1 { font-size: 30px !important }
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 16 déc. · dictée et doublons</p>
+  <p class="version">Version du 16 déc. · réussite par centre</p>
 </div>
 </div>
 
