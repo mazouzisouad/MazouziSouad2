@@ -586,7 +586,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const groups = names.map(n => [n, rows.filter(r => r[champ] === n)]);
     const sans = rows.filter(r => !(r[champ] && r[champ].trim()));
     if (sans.length) groups.push(["", sans]);
-    list.append(classement(groups.filter(([n]) => n), parLieu));
+    if (parLieu) list.append(classement(groups.filter(([n]) => n), parLieu));
     groups.forEach(([name, items]) => {
       const next = items.filter(r => r.date >= today).sort((a, b) => a.date.localeCompare(b.date));
       const past = items.filter(r => r.date < today).sort((a, b) => b.date.localeCompare(a.date));
@@ -598,7 +598,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       const stats = el("div", "month-stats");
       if (!parLieu && name) stats.append(el("span", "pill nextp", items.length + " au total"));
       stats.append(el("span", "pill", next.length ? next.length + " à venir" : "Aucun à venir"));
-      const tx = taux(items); if (tx) stats.append(el("span", "pill " + (tx.pct >= 60 ? "res-ok" : tx.pct >= 40 ? "tbdp" : "res-ko"), "🎯 " + tx.pct + " % de réussite (" + tx.ok + "/" + tx.n + ")"));
+      const tx = parLieu ? taux(items) : null; if (tx) stats.append(el("span", "pill " + (tx.pct >= 60 ? "res-ok" : tx.pct >= 40 ? "tbdp" : "res-ko"), "🎯 " + tx.pct + " % de réussite (" + tx.ok + "/" + tx.n + ")"));
       if (past.length) stats.append(el("span", "pill", past.length + " passé" + (past.length > 1 ? "s" : "")));
       head.append(title, stats);
       box.append(head);
