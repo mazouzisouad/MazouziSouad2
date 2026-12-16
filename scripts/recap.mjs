@@ -44,6 +44,9 @@ async function main() {
   const pm = p.m === 1 ? 12 : p.m - 1, py = p.m === 1 ? p.y - 1 : p.y;
   const moisPasse = k(py, pm);
   const today = `${ceMois}-${String(p.d).padStart(2, '0')}`;
+  const sm = p.m === 12 ? 1 : p.m + 1, sy = p.m === 12 ? p.y + 1 : p.y;
+  const moisSuiv = k(sy, sm);
+  const cap = (x) => x[0].toUpperCase() + x.slice(1);
 
   const auth = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${API_KEY}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -86,7 +89,9 @@ async function main() {
     if (enc) lignes.push(`  Encaissé : ${euros(enc)}`);
     lignes.push(impTotal ? `  À payer : ${pl(impTotal, 'élève')}` + (impMois ? ` (dont ${impMois} ${deMois(pm)})` : '') : '  Tout est payé ✓');
     const nCe = tous.filter((r) => r.date.slice(0, 7) === ceMois && nom(r)).length, obCe = objectif(carnet, ceMois);
-    lignes.push(`  ${MOIS[p.m - 1][0].toUpperCase() + MOIS[p.m - 1].slice(1)} : ${nCe} déjà inscrit${nCe > 1 ? 's' : ''}` + (obCe ? ` / objectif ${obCe}` : ''));
+    lignes.push(`  ${cap(MOIS[p.m - 1])} : ${nCe} déjà inscrit${nCe > 1 ? 's' : ''}` + (obCe ? ` / objectif ${obCe}` : ' (pas d\'objectif)'));
+    const nSu = tous.filter((r) => r.date.slice(0, 7) === moisSuiv && nom(r)).length, obSu = objectif(carnet, moisSuiv);
+    lignes.push(`  ${cap(MOIS[sm - 1])} : ${nSu} déjà inscrit${nSu > 1 ? 's' : ''}` + (obSu ? ` / objectif ${obSu}` : ' (pas d\'objectif)'));
   }
   if (!lignes.length) lignes.push('Aucun examen ce mois-là.');
   const titre = `📊 Récap du mois ${deMois(pm)} ${py}`;
