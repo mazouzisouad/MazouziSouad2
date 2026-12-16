@@ -110,9 +110,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const box = $("goal");
     const month = today.slice(0, 7), suiv = moisSuivant(month);
     const obj = objectifDe(month), objS = objectifDe(suiv);
-    const n = modeRows.filter(r => r.date.slice(0, 7) === month).length;
-    const nS = modeRows.filter(r => r.date.slice(0, 7) === suiv).length;
-    const mot = mode === "B" ? "dates B" : "examens";
+    // seuls les examens qui ont déjà un nom d'élève comptent pour l'objectif
+    const n = modeRows.filter(r => r.date.slice(0, 7) === month && !noName(r)).length;
+    const nS = modeRows.filter(r => r.date.slice(0, 7) === suiv && !noName(r)).length;
+    const mot = "élèves inscrits";
     box.replaceChildren(); box.hidden = false;
     box.className = "goal" + (obj && n >= obj ? " done" : "");
     // ce mois-ci
@@ -137,8 +138,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (goalEdit === suiv) nx.append(goalForm(suiv, objS, mot));
     else {
       const t = el("span", "goal-t");
-      if (objS) t.append("📅 Objectif " + deMois(suiv) + " : ", el("b", null, nS + " / " + objS), " déjà prévus");
-      else t.append("📅 " + MONTHS_FULL[Number(suiv.slice(5, 7)) - 1] + " : " + nS + " " + mot + " déjà prévus, pas encore d'objectif");
+      if (objS) t.append("📅 Objectif " + deMois(suiv) + " : ", el("b", null, nS + " / " + objS), " élèves déjà inscrits");
+      else t.append("📅 " + MONTHS_FULL[Number(suiv.slice(5, 7)) - 1] + " : " + nS + " élève" + (nS > 1 ? "s" : "") + " déjà inscrit" + (nS > 1 ? "s" : "") + ", pas encore d'objectif");
       nx.append(t, editBtn(suiv, objS ? "✏️" : "Fixer"));
     }
     box.append(nx);
@@ -325,7 +326,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     stats.append(el("span", "pill " + (unpaid ? "wait" : "ok"), unpaid ? unpaid + " élève" + (unpaid > 1 ? "s" : "") + " à payer" : "Tout payé ✓"));
     const enc = encaisse(items); if (enc) stats.append(el("span", "pill money", "💶 " + euros(enc) + " encaissés"));
     const obj = objectifDe(key);
-    if (obj) { const n = items.length; stats.append(el("span", "pill goalp" + (n >= obj ? " done" : ""), "🎯 " + n + " / " + obj + (n >= obj ? " ✓" : ""))); }
+    if (obj) { const n = items.filter(r => !noName(r)).length; stats.append(el("span", "pill goalp" + (n >= obj ? " done" : ""), "🎯 " + n + " / " + obj + (n >= obj ? " ✓" : ""))); }
     head.append(title, stats);
     box.append(head);
     box.append(accTotals(items));
