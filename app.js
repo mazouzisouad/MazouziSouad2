@@ -138,6 +138,81 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     catch (err) { toast(/permission/i.test(String(err && (err.code + err.message))) ? "Publiez les nouvelles règles Firebase pour l'objectif" : "Objectif non enregistré, réessayez"); }
   }
 
+  // ---------- mode « jour d'examen » ----------
+  let dayCur = null;
+  const DAYS_FULL = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+  const longDate = (iso) => { const d = parse(iso); return DAYS_FULL[d.getDay()] + " " + d.getDate() + " " + MONTHS_FULL[d.getMonth()].toLowerCase() + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : ""); };
+  const joursExam = () => [...new Set(modeRows.map(r => r.date))].sort();
+  function drawDayEntry(today) {
+    const box = $("dayEntry"); box.replaceChildren();
+    const prochain = joursExam().find(j => j >= today);
+    if (!prochain) { box.hidden = true; return; }
+    box.hidden = false;
+    const n = modeRows.filter(r => r.date === prochain).length;
+    const auj = prochain === today;
+    const b = el("button", auj ? "" : "later"); b.type = "button";
+    const t = el("span", "de-t");
+    if (auj) t.append("☀️ ", el("b", null, "C'est le jour d'examen !"), " " + n + " élève" + (n > 1 ? "s" : "") + " aujourd'hui");
+    else t.append("☀️ Mode jour d'examen · prochain : ", el("b", null, shortDate(prochain)));
+    b.append(t, el("span", "de-go", auj ? "Ouvrir ›" : "›"));
+    b.onclick = () => ouvrirJour(prochain);
+    box.append(b);
+  }
+  function ouvrirJour(date) {
+    dayCur = date; $("dayView").hidden = false; document.body.style.overflow = "hidden";
+    drawDay(); $("dayView").scrollTop = 0;
+  }
+  function fermerJour() { $("dayView").hidden = true; document.body.style.overflow = ""; }
+  function drawDay() {
+    const jours = joursExam();
+    if (!jours.includes(dayCur)) { const t = todayStr(); dayCur = jours.find(j => j >= t) || jours[jours.length - 1] || null; }
+    const list = $("dayList"); list.replaceChildren();
+    const i = jours.indexOf(dayCur);
+    $("dayPrev").disabled = i <= 0; $("dayNext").disabled = i < 0 || i >= jours.length - 1;
+    if (!dayCur) { $("dayDate").textContent = "Aucun examen"; $("dayProg").textContent = ""; $("dayShare").hidden = true; return; }
+    const today = todayStr(), dd = daysUntil(dayCur);
+    $("dayDate").replaceChildren(longDate(dayCur), el("small", null, dayCur === today ? "Aujourd'hui" : dd === 1 ? "Demain" : dd === -1 ? "Hier" : dd > 0 ? "Dans " + dd + " jours" : "Il y a " + (-dd) + " jours"));
+    const items = modeRows.filter(r => r.date === dayCur).sort((a, b) => (a.lieu || "").localeCompare(b.lieu || "") || nameOf(a).localeCompare(nameOf(b)));
+    $("dayShare").hidden = false;
+    $("dayShare").onclick = () => partagerDate(dayCur, items);
+    const nRes = items.filter(r => r.resultat).length, nPay = items.filter(r => r.payeS !== true).length;
+    $("dayProg").replaceChildren(el("b", null, items.length + " élève" + (items.length > 1 ? "s" : "")), " · " + nRes + " / " + items.length + " résultat" + (items.length > 1 ? "s" : "") + " noté" + (items.length > 1 ? "s" : "") + " · " + (nPay ? nPay + " à payer" : "tout payé ✓"));
+    let lieu = null;
+    items.forEach(r => {
+      if ((r.lieu || "") !== lieu) { lieu = r.lieu || ""; list.append(el("div", "dv-lieu", "📍 " + (lieu || "Lieu à définir"))); }
+      const c = el("div", "dv-card" + (r.resultat === "reussi" ? " ok" : r.resultat === "echec" ? " ko" : ""));
+      const nm = el("button", "dv-name" + (noName(r) ? " tbd" : ""), nameOf(r)); nm.type = "button";
+      nm.title = "Modifier"; if (canWrite) nm.onclick = () => openSheet(r);
+      const acc = el("div", "dv-acc");
+      if (r.accompagnateur) acc.append(avatar(r.accompagnateur), r.accompagnateur); else acc.append("Accompagnateur à définir");
+      c.append(nm, acc);
+      if (r.commentaire) c.append(el("div", "dv-com", "💬 " + r.commentaire));
+      if (canWrite) {
+        const res = el("div", "dv-res");
+        [["reussi", "✅ Réussi", "r-ok"], ["echec", "❌ Échec", "r-ko"]].forEach(([v, txt, cls]) => {
+          const b = el("button", cls, txt); b.type = "button";
+          b.setAttribute("aria-pressed", r.resultat === v ? "true" : "false");
+          b.onclick = () => setResultat(r, r.resultat === v ? null : v);
+          res.append(b);
+        });
+        const pay = el("div", "dv-pay");
+        paysOf(r).forEach(([lbl, f]) => {
+          const b = el("button", null, (r[f] === true ? "✓ " : "") + lbl); b.type = "button";
+          b.setAttribute("aria-pressed", r[f] === true ? "true" : "false");
+          b.setAttribute("aria-label", "Paiement " + lbl + (r[f] === true ? " payé" : " non payé"));
+          b.onclick = () => togglePay(r, f);
+          pay.append(b);
+        });
+        c.append(res, pay);
+      }
+      list.append(c);
+    });
+  }
+  $("dayClose").onclick = fermerJour;
+  $("dayPrev").onclick = () => { const j = joursExam(), i = j.indexOf(dayCur); if (i > 0) { dayCur = j[i - 1]; drawDay(); } };
+  $("dayNext").onclick = () => { const j = joursExam(), i = j.indexOf(dayCur); if (i >= 0 && i < j.length - 1) { dayCur = j[i + 1]; drawDay(); } };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dayView").hidden && $("overlay").hidden) fermerJour(); });
+
   function render() {
     if (!loaded) return;
     curKeys = [];
@@ -161,8 +236,9 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       ban.textContent = "⚠️ Examens à compléter d'ici 2 jours (le 1er : " + quand + ") : " + manque(bientot).join(", ") + ". Pensez à les remplir !";
     }
     list.replaceChildren();
-    drawGoal(today);
-    if (norm($("search").value)) { $("goal").hidden = true; renderSearch(list, today); return; }
+    drawGoal(today); drawDayEntry(today);
+    if (!$("dayView").hidden) drawDay();
+    if (norm($("search").value)) { $("goal").hidden = true; $("dayEntry").hidden = true; renderSearch(list, today); return; }
     if (view === "month") { renderMonths(list, today); return; }
     if (view === "acc") { renderAccs(list, today, false); return; }
     if (view === "lieu") { renderAccs(list, today, true); return; }
@@ -1264,7 +1340,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (unsubObj) { unsubObj(); unsubObj = null; }
       OBJ = {};
       rows = []; loaded = false; col = null;
-      if (!u) { showLogin(""); return; }
+      if (!u) { fermerJour(); showLogin(""); return; }
       canWrite = true; showApp(u);
       $("summary").textContent = "Chargement…"; $("list").replaceChildren();
       col = fs.collection("dates_examen");

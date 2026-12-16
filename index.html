@@ -599,6 +599,37 @@ h1 { font-size: 30px !important }
   .goal-ok { background: #f3ede3; color: #23201c }
   .pill.goalp { background: #f3ede3; color: #23201c }
 }
+
+/* mode jour d'examen */
+#dayEntry button { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; border: 1.5px solid var(--fg); background: var(--fg); color: var(--bg); border-radius: 14px; padding: 12px 14px; font: inherit; font-size: 15px; cursor: pointer }
+#dayEntry button.later { background: transparent; color: var(--fg); border-color: var(--line); font-size: 14px }
+#dayEntry .de-t { flex: 1 } #dayEntry b { font-weight: 800 } #dayEntry .de-go { font-weight: 800; white-space: nowrap }
+.dayview { position: fixed; inset: 0; z-index: 15; background: var(--bg); color: var(--fg); overflow-y: auto; -webkit-overflow-scrolling: touch }
+.dv-wrap { max-width: 640px; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px calc(env(safe-area-inset-bottom, 0px) + 40px); display: grid; gap: 14px }
+.dv-top { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+.dv-top h2 { margin: 0; font-size: 20px }
+.dv-close { border: 1.5px solid var(--fg); background: transparent; color: var(--fg); border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer }
+.dv-nav { display: flex; align-items: center; gap: 10px }
+.dv-nav button { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 1.5px solid var(--line); background: var(--card); color: var(--fg); font-size: 26px; line-height: 1; cursor: pointer }
+.dv-nav button:disabled { opacity: .3; cursor: default }
+#dayDate { flex: 1; text-align: center; font-size: 22px; font-weight: 800; line-height: 1.2 }
+#dayDate small { display: block; font-size: 13px; font-weight: 700; color: var(--muted) }
+.dv-prog { text-align: center; font-size: 14px; color: var(--muted) }
+.dv-prog b { color: var(--fg) }
+.dv-lieu { margin: 6px 0 8px; font-size: 16px; font-weight: 800 }
+.dv-card { background: var(--card); border: 1.5px solid var(--line); border-radius: 18px; padding: 14px; margin-bottom: 12px; display: grid; gap: 10px }
+.dv-card.ok { border-color: var(--paid) } .dv-card.ko { border-color: var(--unpaid) }
+.dv-name { font-size: 21px; font-weight: 800; line-height: 1.2; background: none; border: 0; padding: 0; color: inherit; text-align: left; font-family: inherit; cursor: pointer }
+.dv-name.tbd { color: var(--unpaid) }
+.dv-acc { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted) }
+.dv-com { font-size: 13px; color: var(--muted); font-style: italic }
+.dv-res, .dv-pay { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px }
+.dv-res button, .dv-pay button { min-height: 52px; border-radius: 14px; border: 2px solid var(--line); background: transparent; color: var(--fg); font: inherit; font-size: 16px; font-weight: 800; cursor: pointer }
+.dv-res button.r-ok[aria-pressed="true"] { background: var(--paid); border-color: var(--paid); color: #fff }
+.dv-res button.r-ko[aria-pressed="true"] { background: var(--unpaid); border-color: var(--unpaid); color: #fff }
+.dv-pay button { border-color: var(--unpaid); color: var(--unpaid) }
+.dv-pay button[aria-pressed="true"] { background: var(--paid); border-color: var(--paid); color: #fff }
+.dv-share { border: 1.5px solid var(--fg); background: var(--fg); color: var(--bg); border-radius: 14px; padding: 13px; font: inherit; font-weight: 800; font-size: 15px; cursor: pointer }
 </style>
 
 </head>
@@ -655,10 +686,11 @@ h1 { font-size: 30px !important }
     <div class="acctabs" id="accTabs" aria-label="Filtrer par accompagnateur"></div>
   </header>
   <div class="banner" id="banner" role="status" hidden></div>
+  <div id="dayEntry" hidden></div>
   <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 16 déc. · objectif du mois</p>
+  <p class="version">Version du 16 déc. · objectif du mois + jour d'examen</p>
 </div>
 </div>
 
@@ -726,6 +758,15 @@ h1 { font-size: 30px !important }
     <p>2. Touchez <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.</p>
     <p>L'icône <b>Examens</b> apparaît sur votre écran d'accueil et l'appli s'ouvre en plein écran.</p>
     <div class="row-btns"><button type="button" class="btn main" id="installClose">J'ai compris</button></div>
+  </div>
+</div>
+<div class="dayview" id="dayView" role="dialog" aria-modal="true" aria-labelledby="dayTitle" hidden>
+  <div class="dv-wrap">
+    <div class="dv-top"><h2 id="dayTitle">☀️ Jour d'examen</h2><button type="button" class="dv-close" id="dayClose">✕ Fermer</button></div>
+    <div class="dv-nav"><button type="button" id="dayPrev" aria-label="Jour d'examen précédent">‹</button><div id="dayDate"></div><button type="button" id="dayNext" aria-label="Jour d'examen suivant">›</button></div>
+    <div class="dv-prog" id="dayProg"></div>
+    <div id="dayList"></div>
+    <button type="button" class="dv-share" id="dayShare">📤 Envoyer le planning du jour</button>
   </div>
 </div>
 <div class="overlay" id="pdfOverlay" hidden>
