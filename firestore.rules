@@ -42,6 +42,14 @@ service cloud.firestore {
         && request.resource.data.accs is list && request.resource.data.accs.size() >= 1 && request.resource.data.accs.size() <= 40
         && request.resource.data.lieux is list && request.resource.data.lieux.size() >= 1 && request.resource.data.lieux.size() <= 40;
     }
+    // Objectif du mois (nombre d'examens visé), un pour Examens et un pour Dates B
+    match /reglages/objectifs {
+      allow read: if connecte();
+      allow write: if connecte()
+        && request.resource.data.keys().hasOnly(['exam', 'B'])
+        && request.resource.data.exam is map && request.resource.data.exam.size() <= 30
+        && request.resource.data.B is map && request.resource.data.B.size() <= 30;
+    }
     // Sauvegardes : copies de tous les examens (faites par l'appli ou par le robot chaque semaine)
     match /sauvegardes/{id} {
       allow read, delete: if connecte();

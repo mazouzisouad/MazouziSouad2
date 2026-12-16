@@ -75,6 +75,69 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   function avatar(name) { const a = el("span", "avatar", (name || "?").charAt(0).toUpperCase()); a.style.background = colorFor(name || "?"); a.setAttribute("aria-hidden", "true"); return a; }
   function toast(text) { const t = el("div", "toast", text); t.setAttribute("role", "status"); document.body.append(t); setTimeout(() => t.remove(), 1800); }
 
+  // ---------- objectif du mois ----------
+  let OBJ = {}, goalEdit = false;
+  function objMode() { const o = OBJ[mode === "B" ? "B" : "exam"]; return (o && typeof o === "object") ? o : {}; }
+  function objectifDe(month) {
+    const o = objMode();
+    const passe = month < todayStr().slice(0, 7);
+    const v = Number.isInteger(o[month]) ? o[month] : (!passe && Number.isInteger(o.defaut)) ? o.defaut : 0;
+    return v > 0 ? v : 0;
+  }
+  function drawGoal(today) {
+    const box = $("goal");
+    const month = today.slice(0, 7), [y, m] = month.split("-").map(Number);
+    const nm = MONTHS_FULL[m - 1].toLowerCase();
+    const nomMois = (/^[aeiou]/.test(nm) ? "d'" : "de ") + nm;
+    const obj = objectifDe(month);
+    const n = modeRows.filter(r => r.date.slice(0, 7) === month).length;
+    const mot = mode === "B" ? "dates B" : "examens";
+    box.replaceChildren(); box.hidden = false;
+    box.className = "goal" + (obj && n >= obj ? " done" : "");
+    if (goalEdit) {
+      const f = el("form", "goal-edit");
+      f.append(el("span", "goal-t", "🎯 Objectif " + nomMois + " :"));
+      const inp = el("input"); inp.type = "number"; inp.min = "0"; inp.max = "999"; inp.inputMode = "numeric";
+      inp.value = obj || ""; inp.placeholder = "ex. 20"; inp.setAttribute("aria-label", "Nombre d'" + mot + " visé");
+      const ok = el("button", "goal-ok", "OK"); ok.type = "submit";
+      const no = el("button", "goal-no", "Annuler"); no.type = "button";
+      no.onclick = () => { goalEdit = false; render(); };
+      f.append(inp, el("span", "goal-u", mot), ok, no);
+      f.onsubmit = (e) => { e.preventDefault(); enregistrerObjectif(month, inp.value); };
+      box.append(f);
+      setTimeout(() => inp.focus(), 0);
+      return;
+    }
+    const edit = el("button", "goal-btn", obj ? "✏️" : "🎯 Fixer un objectif pour le mois " + nomMois);
+    edit.type = "button"; edit.title = "Modifier l'objectif du mois"; edit.setAttribute("aria-label", "Modifier l'objectif du mois");
+    edit.onclick = () => { goalEdit = true; render(); };
+    if (!canWrite) edit.hidden = true;
+    if (!obj) { box.classList.add("empty"); box.append(edit); return; }
+    const pct = Math.min(100, Math.round(n * 100 / obj));
+    const top = el("div", "goal-top");
+    const t = el("span", "goal-t");
+    t.append("🎯 Objectif " + nomMois + " : ", el("b", null, n + " / " + obj), " " + mot);
+    top.append(t, el("span", "goal-pct", pct + " %"), edit);
+    const bar = el("div", "goal-bar"); const fill = el("span"); fill.style.width = pct + "%"; bar.append(fill);
+    bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-valuenow", String(pct)); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100");
+    const reste = obj - n;
+    const sub = el("div", "goal-sub", reste > 0 ? "Encore " + reste + " pour l'atteindre" : (reste === 0 ? "Objectif atteint 🎉" : "Objectif dépassé de " + (-reste) + " 🎉"));
+    box.append(top, bar, sub);
+  }
+  async function enregistrerObjectif(month, val) {
+    const v = String(val).trim() === "" ? 0 : Number(val);
+    if (!Number.isInteger(v) || v < 0 || v > 999) { toast("Entrez un nombre entre 0 et 999"); return; }
+    const k = mode === "B" ? "B" : "exam";
+    const cur = Object.assign({}, objMode());
+    if (v) { cur[month] = v; cur.defaut = v; } else { delete cur[month]; delete cur.defaut; }
+    // on ne garde que les 24 derniers mois
+    Object.keys(cur).filter(x => /^\d{4}-\d{2}$/.test(x)).sort().slice(0, -24).forEach(x => delete cur[x]);
+    const next = { exam: k === "exam" ? cur : (OBJ.exam || {}), B: k === "B" ? cur : (OBJ.B || {}) };
+    goalEdit = false; OBJ = next; render();
+    try { await objRef.set(next); toast(v ? "Objectif enregistré 🎯" : "Objectif retiré"); }
+    catch (err) { toast(/permission/i.test(String(err && (err.code + err.message))) ? "Publiez les nouvelles règles Firebase pour l'objectif" : "Objectif non enregistré, réessayez"); }
+  }
+
   function render() {
     if (!loaded) return;
     curKeys = [];
@@ -98,7 +161,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       ban.textContent = "⚠️ Examens à compléter d'ici 2 jours (le 1er : " + quand + ") : " + manque(bientot).join(", ") + ". Pensez à les remplir !";
     }
     list.replaceChildren();
-    if (norm($("search").value)) { renderSearch(list, today); return; }
+    drawGoal(today);
+    if (norm($("search").value)) { $("goal").hidden = true; renderSearch(list, today); return; }
     if (view === "month") { renderMonths(list, today); return; }
     if (view === "acc") { renderAccs(list, today, false); return; }
     if (view === "lieu") { renderAccs(list, today, true); return; }
@@ -161,6 +225,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (nE) stats.append(el("span", "pill res-ko", nE + " échec" + (nE > 1 ? "s" : "")));
     stats.append(el("span", "pill " + (unpaid ? "wait" : "ok"), unpaid ? unpaid + " élève" + (unpaid > 1 ? "s" : "") + " à payer" : "Tout payé ✓"));
     const enc = encaisse(items); if (enc) stats.append(el("span", "pill money", "💶 " + euros(enc) + " encaissés"));
+    const obj = objectifDe(key);
+    if (obj) { const n = items.length; stats.append(el("span", "pill goalp" + (n >= obj ? " done" : ""), "🎯 " + n + " / " + obj + (n >= obj ? " ✓" : ""))); }
     head.append(title, stats);
     box.append(head);
     box.append(accTotals(items));
@@ -1177,7 +1243,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   }
 
   // ---------- connexion et données (Firebase) ----------
-  let fs = null, auth = null, unsub = null, unsubListes = null, listesRef = null;
+  let fs = null, auth = null, unsub = null, unsubListes = null, listesRef = null, unsubObj = null, objRef = null;
   function showLogin(text) {
     $("app").hidden = true; $("login").hidden = false; $("fab").hidden = true;
     $("loginMsg").textContent = text || "";
@@ -1195,6 +1261,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     auth.onAuthStateChanged((u) => {
       if (unsub) { unsub(); unsub = null; }
       if (unsubListes) { unsubListes(); unsubListes = null; }
+      if (unsubObj) { unsubObj(); unsubObj = null; }
+      OBJ = {};
       rows = []; loaded = false; col = null;
       if (!u) { showLogin(""); return; }
       canWrite = true; showApp(u);
@@ -1208,6 +1276,12 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         if (loaded) { drawAccTabs(); render(); }
         if (!$("overlay").hidden) drawChips();
         if (!$("listesOverlay").hidden) drawListes();
+      }, () => {});
+      objRef = fs.collection("reglages").doc("objectifs");
+      unsubObj = objRef.onSnapshot((d) => {
+        const v = d.exists ? d.data() : null;
+        OBJ = (v && typeof v === "object") ? v : {};
+        if (loaded) render();
       }, () => {});
       unsub = col.onSnapshot((snap) => {
         loaded = true;

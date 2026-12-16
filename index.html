@@ -567,6 +567,38 @@ h1 { font-size: 30px !important }
 .dright { justify-content: flex-start !important }
 .dleft b { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis }
 .dleft { grid-template-columns: auto; justify-items: start }
+
+/* objectif du mois */
+.goal { margin: 10px 0 12px; padding: 12px 14px; border: 1.5px solid #23201c; border-radius: 14px; background: #fffdf8; color: #23201c }
+.goal.empty { padding: 0; border: 0; background: none }
+.goal-top { display: flex; align-items: center; gap: 8px }
+.goal-t { flex: 1; font-size: 14px; min-width: 0 }
+.goal-t b { font-weight: 800; font-size: 16px }
+.goal-pct { font-weight: 800; font-size: 14px }
+.goal-btn { border: 1px solid #d8cfc0; background: transparent; border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 13px; color: #23201c; cursor: pointer }
+.goal.empty .goal-btn { border-style: dashed; width: 100%; padding: 9px; font-weight: 600 }
+.goal-bar { height: 10px; border-radius: 999px; background: #ece4d6; overflow: hidden; margin: 8px 0 6px }
+.goal-bar span { display: block; height: 100%; border-radius: 999px; background: #23201c; transition: width .4s }
+.goal.done .goal-bar span { background: #2f7d4f }
+.goal.done { border-color: #2f7d4f }
+.goal-sub { font-size: 12.5px; color: #6b6257 }
+.goal.done .goal-sub { color: #2f7d4f; font-weight: 700 }
+.goal-edit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.goal-edit input { width: 80px; padding: 7px 9px; border: 1.5px solid #23201c; border-radius: 10px; font: inherit; font-size: 16px; background: #fff; color: #23201c }
+.goal-ok { background: #23201c; color: #fff; border: 0; border-radius: 10px; padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer }
+.goal-no { background: none; border: 0; color: #6b6257; font: inherit; text-decoration: underline; cursor: pointer }
+.pill.goalp { background: #23201c; color: #fff }
+.pill.goalp.done { background: #2f7d4f }
+@media (max-width: 560px) { .goal { padding: 10px 12px } .goal-t { font-size: 13px } .goal-t b { font-size: 14.5px } .goal-pct { font-size: 13px } .goal-btn { padding: 3px 8px; font-size: 12px } .goal-sub { font-size: 12px } }
+@media (prefers-color-scheme: dark) {
+  .goal { background: #2b2722; border-color: #e9e1d3; color: #f3ede3 }
+  .goal.empty { background: none }
+  .goal-btn, .goal-edit input { color: #f3ede3; border-color: #5a5248; background: transparent }
+  .goal-bar { background: #3a342d } .goal-bar span { background: #f3ede3 }
+  .goal-sub, .goal-no { color: #b9afa1 }
+  .goal-ok { background: #f3ede3; color: #23201c }
+  .pill.goalp { background: #f3ede3; color: #23201c }
+}
 </style>
 
 </head>
@@ -623,9 +655,10 @@ h1 { font-size: 30px !important }
     <div class="acctabs" id="accTabs" aria-label="Filtrer par accompagnateur"></div>
   </header>
   <div class="banner" id="banner" role="status" hidden></div>
+  <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 16 déc. · bandeaux corrigés + mise à jour auto</p>
+  <p class="version">Version du 16 déc. · objectif du mois</p>
 </div>
 </div>
 
