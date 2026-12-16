@@ -589,6 +589,8 @@ h1 { font-size: 30px !important }
 .goal-no { background: none; border: 0; color: #6b6257; font: inherit; text-decoration: underline; cursor: pointer }
 .pill.goalp { background: #23201c; color: #fff }
 .pill.goalp.done { background: #2f7d4f }
+.goal-next { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13px }
+.goal-next .goal-t { font-size: 13px; color: var(--muted) } .goal-next .goal-t b { font-size: 14px; color: var(--fg) } .goal-next .goal-edit { flex: 1 }
 @media (max-width: 560px) { .goal { padding: 10px 12px } .goal-t { font-size: 13px } .goal-t b { font-size: 14.5px } .goal-pct { font-size: 13px } .goal-btn { padding: 3px 8px; font-size: 12px } .goal-sub { font-size: 12px } }
 @media (prefers-color-scheme: dark) {
   .goal { background: #2b2722; border-color: #e9e1d3; color: #f3ede3 }
@@ -690,7 +692,7 @@ h1 { font-size: 30px !important }
   <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 16 déc. · objectif du mois + jour d'examen</p>
+  <p class="version">Version du 16 déc. · objectif mois prochain</p>
 </div>
 </div>
 

@@ -76,7 +76,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   function toast(text) { const t = el("div", "toast", text); t.setAttribute("role", "status"); document.body.append(t); setTimeout(() => t.remove(), 1800); }
 
   // ---------- objectif du mois ----------
-  let OBJ = {}, goalEdit = false;
+  let OBJ = {}, goalEdit = null;
   function objMode() { const o = OBJ[mode === "B" ? "B" : "exam"]; return (o && typeof o === "object") ? o : {}; }
   function objectifDe(month) {
     const o = objMode();
@@ -84,57 +84,80 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const v = Number.isInteger(o[month]) ? o[month] : (!passe && Number.isInteger(o.defaut)) ? o.defaut : 0;
     return v > 0 ? v : 0;
   }
+  const moisSuivant = (k) => { let [y, m] = k.split("-").map(Number); m++; if (m > 12) { m = 1; y++; } return y + "-" + String(m).padStart(2, "0"); };
+  const deMois = (k) => { const nm = MONTHS_FULL[Number(k.slice(5, 7)) - 1].toLowerCase(); return (/^[aeiou]/.test(nm) ? "d'" : "de ") + nm; };
+  function goalForm(month, obj, mot) {
+    const f = el("form", "goal-edit");
+    f.append(el("span", "goal-t", "🎯 Objectif " + deMois(month) + " :"));
+    const inp = el("input"); inp.type = "number"; inp.min = "0"; inp.max = "999"; inp.inputMode = "numeric";
+    inp.value = obj || ""; inp.placeholder = "ex. 20"; inp.setAttribute("aria-label", "Nombre d'" + mot + " visé");
+    const ok = el("button", "goal-ok", "OK"); ok.type = "submit";
+    const no = el("button", "goal-no", "Annuler"); no.type = "button";
+    no.onclick = () => { goalEdit = null; render(); };
+    f.append(inp, el("span", "goal-u", mot), ok, no);
+    f.onsubmit = (e) => { e.preventDefault(); enregistrerObjectif(month, inp.value); };
+    setTimeout(() => inp.focus(), 0);
+    return f;
+  }
+  function editBtn(month, txt) {
+    const b = el("button", "goal-btn", txt); b.type = "button";
+    b.setAttribute("aria-label", "Objectif " + deMois(month));
+    b.onclick = () => { goalEdit = month; render(); };
+    if (!canWrite) b.hidden = true;
+    return b;
+  }
   function drawGoal(today) {
     const box = $("goal");
-    const month = today.slice(0, 7), [y, m] = month.split("-").map(Number);
-    const nm = MONTHS_FULL[m - 1].toLowerCase();
-    const nomMois = (/^[aeiou]/.test(nm) ? "d'" : "de ") + nm;
-    const obj = objectifDe(month);
+    const month = today.slice(0, 7), suiv = moisSuivant(month);
+    const obj = objectifDe(month), objS = objectifDe(suiv);
     const n = modeRows.filter(r => r.date.slice(0, 7) === month).length;
+    const nS = modeRows.filter(r => r.date.slice(0, 7) === suiv).length;
     const mot = mode === "B" ? "dates B" : "examens";
     box.replaceChildren(); box.hidden = false;
     box.className = "goal" + (obj && n >= obj ? " done" : "");
-    if (goalEdit) {
-      const f = el("form", "goal-edit");
-      f.append(el("span", "goal-t", "🎯 Objectif " + nomMois + " :"));
-      const inp = el("input"); inp.type = "number"; inp.min = "0"; inp.max = "999"; inp.inputMode = "numeric";
-      inp.value = obj || ""; inp.placeholder = "ex. 20"; inp.setAttribute("aria-label", "Nombre d'" + mot + " visé");
-      const ok = el("button", "goal-ok", "OK"); ok.type = "submit";
-      const no = el("button", "goal-no", "Annuler"); no.type = "button";
-      no.onclick = () => { goalEdit = false; render(); };
-      f.append(inp, el("span", "goal-u", mot), ok, no);
-      f.onsubmit = (e) => { e.preventDefault(); enregistrerObjectif(month, inp.value); };
-      box.append(f);
-      setTimeout(() => inp.focus(), 0);
-      return;
+    // ce mois-ci
+    if (goalEdit === month) box.append(goalForm(month, obj, mot));
+    else if (!obj) {
+      const top = el("div", "goal-top");
+      top.append(el("span", "goal-t", "🎯 Pas d'objectif " + deMois(month) + " (" + n + " " + mot + ")"), editBtn(month, "Fixer"));
+      box.append(top);
+    } else {
+      const pct = Math.min(100, Math.round(n * 100 / obj));
+      const top = el("div", "goal-top");
+      const t = el("span", "goal-t");
+      t.append("🎯 Objectif " + deMois(month) + " : ", el("b", null, n + " / " + obj), " " + mot);
+      top.append(t, el("span", "goal-pct", pct + " %"), editBtn(month, "✏️"));
+      const bar = el("div", "goal-bar"); const fill = el("span"); fill.style.width = pct + "%"; bar.append(fill);
+      bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-valuenow", String(pct)); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100");
+      const reste = obj - n;
+      box.append(top, bar, el("div", "goal-sub", reste > 0 ? "Encore " + reste + " pour l'atteindre" : (reste === 0 ? "Objectif atteint 🎉" : "Objectif dépassé de " + (-reste) + " 🎉")));
     }
-    const edit = el("button", "goal-btn", obj ? "✏️" : "🎯 Fixer un objectif pour le mois " + nomMois);
-    edit.type = "button"; edit.title = "Modifier l'objectif du mois"; edit.setAttribute("aria-label", "Modifier l'objectif du mois");
-    edit.onclick = () => { goalEdit = true; render(); };
-    if (!canWrite) edit.hidden = true;
-    if (!obj) { box.classList.add("empty"); box.append(edit); return; }
-    const pct = Math.min(100, Math.round(n * 100 / obj));
-    const top = el("div", "goal-top");
-    const t = el("span", "goal-t");
-    t.append("🎯 Objectif " + nomMois + " : ", el("b", null, n + " / " + obj), " " + mot);
-    top.append(t, el("span", "goal-pct", pct + " %"), edit);
-    const bar = el("div", "goal-bar"); const fill = el("span"); fill.style.width = pct + "%"; bar.append(fill);
-    bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-valuenow", String(pct)); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100");
-    const reste = obj - n;
-    const sub = el("div", "goal-sub", reste > 0 ? "Encore " + reste + " pour l'atteindre" : (reste === 0 ? "Objectif atteint 🎉" : "Objectif dépassé de " + (-reste) + " 🎉"));
-    box.append(top, bar, sub);
+    // mois prochain
+    const nx = el("div", "goal-next");
+    if (goalEdit === suiv) nx.append(goalForm(suiv, objS, mot));
+    else {
+      const t = el("span", "goal-t");
+      if (objS) t.append("📅 Objectif " + deMois(suiv) + " : ", el("b", null, nS + " / " + objS), " déjà prévus");
+      else t.append("📅 " + MONTHS_FULL[Number(suiv.slice(5, 7)) - 1] + " : " + nS + " " + mot + " déjà prévus, pas encore d'objectif");
+      nx.append(t, editBtn(suiv, objS ? "✏️" : "Fixer"));
+    }
+    box.append(nx);
   }
   async function enregistrerObjectif(month, val) {
     const v = String(val).trim() === "" ? 0 : Number(val);
     if (!Number.isInteger(v) || v < 0 || v > 999) { toast("Entrez un nombre entre 0 et 999"); return; }
     const k = mode === "B" ? "B" : "exam";
     const cur = Object.assign({}, objMode());
-    if (v) { cur[month] = v; cur.defaut = v; } else { delete cur[month]; delete cur.defaut; }
+    // les mois d'avant gardent leur objectif actuel
+    const ceMois = todayStr().slice(0, 7);
+    for (let x = ceMois; x < month; x = moisSuivant(x)) { if (!Number.isInteger(cur[x])) { const o = objectifDe(x); if (o) cur[x] = o; } }
+    cur[month] = v;
+    if (v) cur.defaut = v; else delete cur.defaut;
     // on ne garde que les 24 derniers mois
     Object.keys(cur).filter(x => /^\d{4}-\d{2}$/.test(x)).sort().slice(0, -24).forEach(x => delete cur[x]);
     const next = { exam: k === "exam" ? cur : (OBJ.exam || {}), B: k === "B" ? cur : (OBJ.B || {}) };
-    goalEdit = false; OBJ = next; render();
-    try { await objRef.set(next); toast(v ? "Objectif enregistré 🎯" : "Objectif retiré"); }
+    goalEdit = null; OBJ = next; render();
+    try { await objRef.set(next); toast(v ? "Objectif " + deMois(month) + " enregistré 🎯" : "Objectif retiré"); }
     catch (err) { toast(/permission/i.test(String(err && (err.code + err.message))) ? "Publiez les nouvelles règles Firebase pour l'objectif" : "Objectif non enregistré, réessayez"); }
   }
 
