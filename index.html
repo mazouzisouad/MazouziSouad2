@@ -561,6 +561,12 @@ h1 { font-size: 30px !important }
 .rankbar i { display: block; height: 100%; border-radius: 99px }
 .rankbar i.ok { background: var(--paid) } .rankbar i.mid { background: var(--later) } .rankbar i.ko { background: var(--unpaid) }
 .rankn { grid-area: n; color: var(--muted); font-size: 12px }
+
+/* Bandeau de date : la date sur sa ligne, les étiquettes en dessous (plus de chevauchement) */
+.datebox > summary { grid-template-columns: minmax(0, 1fr) !important }
+.dright { justify-content: flex-start !important }
+.dleft b { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis }
+.dleft { grid-template-columns: auto; justify-items: start }
 </style>
 
 </head>
@@ -619,7 +625,7 @@ h1 { font-size: 30px !important }
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 16 déc. · réussite par centre seulement</p>
+  <p class="version">Version du 16 déc. · bandeaux de date corrigés</p>
 </div>
 </div>
 
