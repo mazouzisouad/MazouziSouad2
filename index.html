@@ -708,6 +708,16 @@ h1 { font-size: 30px !important }
 .card.sw-ko::after { content: "✗ Échec"; right: 14px; background: #d64535 }
 .card.sw-ready::after { opacity: 1; transform: scale(1.08) }
 .swipe-hint { font-size: 12.5px; color: var(--muted); margin: 2px 0 8px }
+/* Fiche centre */
+#centreBody { display: grid; gap: 12px }
+.cinfo { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card, #fff) }
+.cinfo .clbl { font-size: 12.5px; font-weight: 700; color: var(--muted) }
+.cinfo .cval { font-size: 16px; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere }
+.cinfo a.fichebtn { justify-self: start; text-decoration: none; margin-top: 4px }
+.lieulink { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px }
+.dv-lieu .fichebtn { margin-left: 6px; vertical-align: middle }
+.lline .fichebtn { margin-left: auto; margin-right: 6px }
+#centreBody textarea, #centreBody input { width: 100%; box-sizing: border-box }
 </style>
 
 </head>
@@ -768,7 +778,7 @@ h1 { font-size: 30px !important }
   <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 17 déc. · glisser une carte = Réussi / Échec</p>
+  <p class="version">Version du 17 déc. · fiche centre d'examen</p>
 </div>
 </div>
 
@@ -858,6 +868,13 @@ h1 { font-size: 30px !important }
     <div class="dv-prog" id="dayProg"></div>
     <div id="dayList"></div>
     <button type="button" class="dv-share" id="dayShare">📤 Envoyer le planning du jour</button>
+  </div>
+</div>
+<div class="overlay" id="centreOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="centreTitle">
+    <h2 id="centreTitle" class="fichetitle"></h2>
+    <div id="centreBody"></div>
+    <div class="row-btns"><button type="button" class="btn main" id="centreEditBtn">✏️ Modifier</button><button type="button" class="btn" id="centreClose">Fermer</button></div>
   </div>
 </div>
 <div class="overlay" id="ficheOverlay" hidden>

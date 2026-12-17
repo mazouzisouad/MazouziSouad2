@@ -213,7 +213,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     $("dayProg").replaceChildren(el("b", null, items.length + " élève" + (items.length > 1 ? "s" : "")), " · " + nRes + " / " + items.length + " résultat" + (items.length > 1 ? "s" : "") + " noté" + (items.length > 1 ? "s" : "") + " · " + (nPay ? nPay + " à payer" : "tout payé ✓"));
     let lieu = null;
     items.forEach(r => {
-      if ((r.lieu || "") !== lieu) { lieu = r.lieu || ""; list.append(el("div", "dv-lieu", "📍 " + (lieu || "Lieu à définir"))); }
+      if ((r.lieu || "") !== lieu) { lieu = r.lieu || ""; const lh = el("div", "dv-lieu", "📍 " + (lieu || "Lieu à définir")); if (lieu) { const cl = lieu, fb = el("button", "pill fichebtn", "🏢 Fiche"); fb.type = "button"; fb.onclick = () => ouvrirCentre(cl); lh.append(" ", fb); } list.append(lh); }
       const c = el("div", "dv-card" + (r.resultat === "reussi" ? " ok" : r.resultat === "echec" ? " ko" : ""));
       const nm = el("button", "dv-name" + (noName(r) ? " tbd" : ""), nameOf(r)); nm.type = "button";
       nm.title = "Modifier"; if (canWrite) nm.onclick = () => openSheet(r);
@@ -810,6 +810,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       const stats = el("div", "month-stats");
       if (!parLieu && name) stats.append(el("span", "pill nextp", items.length + " au total"));
       if (!parLieu && name) { const fb = el("button", "pill fichebtn", "👤 Fiche"); fb.type = "button"; fb.onclick = (e) => { e.preventDefault(); e.stopPropagation(); ouvrirFiche(name); }; stats.append(fb); }
+      if (parLieu && name) { const fb = el("button", "pill fichebtn", "🏢 Fiche centre"); fb.type = "button"; fb.onclick = (e) => { e.preventDefault(); e.stopPropagation(); ouvrirCentre(name); }; stats.append(fb); }
       stats.append(el("span", "pill", next.length ? next.length + " à venir" : "Aucun à venir"));
       const at = parLieu ? attente(items) : null; if (at) stats.append(el("span", "pill nextp", "⏳ " + jours(at.moy) + " d'attente en moyenne"));
       const tx = parLieu ? taux(items) : null; if (tx) stats.append(el("span", "pill " + (tx.pct >= 60 ? "res-ok" : tx.pct >= 40 ? "tbdp" : "res-ko"), "🎯 " + tx.pct + " % de réussite (" + tx.ok + "/" + tx.n + ")"));
@@ -850,7 +851,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     }
     const tags = el("div", "tags");
     if (r.accompagnateur) { const t = el("button", "acclink"); t.type = "button"; t.title = "Voir la fiche de " + r.accompagnateur; t.append(avatar(r.accompagnateur), r.accompagnateur); t.onclick = (e) => { e.stopPropagation(); ouvrirFiche(r.accompagnateur); }; tags.append(t); } else tags.append(el("span", "tbd", "👤 Accompagnateur à définir"));
-    if (r.lieu) tags.append(el("span", null, "📍 " + r.lieu));
+    if (r.lieu) { const lb = el("button", "lieulink", "📍 " + r.lieu); lb.type = "button"; lb.title = "Voir la fiche du centre " + r.lieu; lb.onclick = (e) => { e.stopPropagation(); ouvrirCentre(r.lieu); }; tags.append(lb); }
     who.append(nr, tags);
     top.append(day, who);
     c.append(top);
@@ -1111,6 +1112,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         const line = el("div", "lline");
         const name = el("span", "lname"); if (champ === "accs") name.append(avatar(v)); name.append(champ === "lieux" ? "📍 " + v : v);
         line.append(name, el("span", "lused", used ? used + " examen" + (used > 1 ? "s" : "") : ""));
+        if (champ === "lieux") { const fb = el("button", "pill fichebtn", "🏢 Fiche"); fb.type = "button"; fb.onclick = () => ouvrirCentre(v); line.append(fb); }
         const armed = listeArmed === champ + "|" + v;
         const del = el("button", "ldel" + (armed ? " sure" : ""), armed ? "Retirer ?" : "×"); del.type = "button";
         del.setAttribute("aria-label", "Retirer " + v);
@@ -1255,6 +1257,64 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   $("ficheClose").onclick = fermerFiche;
   $("ficheOverlay").addEventListener("click", (e) => { if (e.target === $("ficheOverlay")) fermerFiche(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("ficheOverlay").hidden) fermerFiche(); });
+
+  // ---------- fiche centre d'examen (adresse, portail, parking, contact, consignes) ----------
+  let CENTRES = {}, centreNom = null, centreEdit = false;
+  const CHAMPS_CENTRE = [["adresse", "📍 Adresse", "Ex. : 12 rue de la République, 93000 Bobigny", 200], ["portail", "🔑 Code du portail / accès", "Ex. : 1234B, entrée par la rue arrière", 120], ["parking", "🅿️ Parking", "Ex. : se garer sur le côté, pas devant l'entrée", 200], ["contact", "📞 Contact", "Ex. : accueil 01 23 45 67 89", 120], ["consignes", "📝 Consignes", "Ex. : arriver 15 min avant, pièce d'identité originale", 400]];
+  function ouvrirCentre(nom) { centreNom = nom; centreEdit = false; drawCentre(); $("centreOverlay").hidden = false; $("centreOverlay").querySelector(".sheet").scrollTop = 0; }
+  function fermerCentre() { $("centreOverlay").hidden = true; centreNom = null; centreEdit = false; }
+  function drawCentre() {
+    const nom = centreNom; if (!nom) return;
+    const f = (CENTRES && typeof CENTRES[nom] === "object" && CENTRES[nom]) || {};
+    $("centreTitle").textContent = "🏢 " + nom;
+    const box = $("centreBody"); box.replaceChildren();
+    const today = todayStr(), items = allRows.filter(r => r.lieu === nom);
+    const next = items.filter(r => r.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+    const stats = el("div", "month-stats");
+    stats.append(el("span", "pill nextp", next.length + " à venir"), el("span", "pill", items.length + " au total"));
+    const ok = items.filter(r => r.resultat === "reussi").length, ko = items.filter(r => r.resultat === "echec").length;
+    if (ok + ko) stats.append(el("span", "pill", "✓ " + Math.round(ok * 100 / (ok + ko)) + " % de réussite"));
+    box.append(stats);
+    if (centreEdit) {
+      CHAMPS_CENTRE.forEach(([k, lbl, ph, max]) => {
+        const lab = el("label", "field"); lab.append(el("span", null, lbl));
+        const inp = el(k === "portail" || k === "contact" ? "input" : "textarea"); inp.id = "centre_" + k; inp.placeholder = ph; inp.maxLength = max; inp.value = typeof f[k] === "string" ? f[k] : ""; if (inp.tagName === "TEXTAREA") inp.rows = k === "consignes" ? 3 : 2;
+        lab.append(inp); box.append(lab);
+      });
+      $("centreEditBtn").hidden = false; $("centreEditBtn").textContent = "💾 Enregistrer"; $("centreEditBtn").onclick = sauverCentre;
+      $("centreClose").textContent = "Annuler"; $("centreClose").onclick = () => { centreEdit = false; drawCentre(); };
+      return;
+    }
+    const vide = CHAMPS_CENTRE.every(([k]) => !(typeof f[k] === "string" && f[k].trim()));
+    if (vide) box.append(el("p", "hint", "Aucune information pour ce centre. Touchez « Modifier » pour ajouter l'adresse, le code du portail, le parking…"));
+    CHAMPS_CENTRE.forEach(([k, lbl]) => {
+      const v = typeof f[k] === "string" ? f[k].trim() : ""; if (!v) return;
+      const d = el("div", "cinfo"); d.append(el("span", "clbl", lbl), el("div", "cval", v));
+      if (k === "adresse") { const a = el("a", "pill fichebtn", "🗺️ Itinéraire"); a.href = "https://maps.apple.com/?daddr=" + encodeURIComponent(v); a.target = "_blank"; a.rel = "noopener"; d.append(a); }
+      if (k === "contact") { const tel = (v.match(/(?:\+33|0)[1-9](?:[ .-]?\d{2}){4}/) || [])[0]; if (tel) { const a = el("a", "pill fichebtn", "📞 Appeler"); a.href = "tel:" + tel.replace(/[ .-]/g, ""); d.append(a); } }
+      box.append(d);
+    });
+    const fn = el("div", "field"); fn.append(el("span", null, "Prochains examens ici (" + next.length + ")"));
+    if (!next.length) fn.append(el("p", "hint", "Aucun examen à venir dans ce centre."));
+    next.slice(0, 8).forEach(r => { const line = ligneFiche(r); if (canWrite) line.onclick = () => { fermerCentre(); openSheet(r); }; fn.append(line); });
+    if (next.length > 8) fn.append(el("p", "hint", "… et " + (next.length - 8) + " autres."));
+    box.append(fn);
+    $("centreEditBtn").hidden = !canWrite;
+    $("centreEditBtn").textContent = "✏️ Modifier"; $("centreEditBtn").onclick = () => { centreEdit = true; drawCentre(); };
+    $("centreClose").textContent = "Fermer"; $("centreClose").onclick = fermerCentre;
+  }
+  async function sauverCentre() {
+    const nom = centreNom; if (!nom || !centresRef) return;
+    const fiche = {};
+    CHAMPS_CENTRE.forEach(([k, , , max]) => { const v = $("centre_" + k).value.trim().slice(0, max); if (v) fiche[k] = v; });
+    const tout = Object.assign({}, CENTRES);
+    if (Object.keys(fiche).length) tout[nom] = fiche; else delete tout[nom];
+    if (Object.keys(tout).length > 40) { toast("Trop de centres enregistrés"); return; }
+    try { await centresRef.set({ fiches: tout }); CENTRES = tout; centreEdit = false; drawCentre(); toast("Fiche du centre enregistrée ✓"); }
+    catch (e) { toast("Pas enregistré : il faut publier les nouvelles règles Firebase"); }
+  }
+  $("centreOverlay").addEventListener("click", (e) => { if (e.target === $("centreOverlay")) fermerCentre(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("centreOverlay").hidden) fermerCentre(); });
 
   // ---------- verrouillage des mois passés ----------
   const verrouOn = () => { try { return localStorage.getItem("verrou") !== "off"; } catch (e) { return true; } };
@@ -1603,7 +1663,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   }
 
   // ---------- connexion et données (Firebase) ----------
-  let fs = null, auth = null, unsub = null, unsubListes = null, listesRef = null, unsubObj = null, objRef = null, unsubAbs = null, absRef = null;
+  let fs = null, auth = null, unsub = null, unsubListes = null, listesRef = null, unsubObj = null, objRef = null, unsubAbs = null, absRef = null, unsubCentres = null, centresRef = null;
   function showLogin(text) {
     $("app").hidden = true; $("login").hidden = false; $("fab").hidden = true;
     $("loginMsg").textContent = text || "";
@@ -1685,6 +1745,12 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         if (loaded) render();
         if (!$("overlay").hidden) drawChips();
         if (!$("listesOverlay").hidden) drawAbsences();
+      }, () => {});
+      centresRef = fs.collection("reglages").doc("centres");
+      unsubCentres = centresRef.onSnapshot((d) => {
+        const v = d.exists ? d.data() : null;
+        CENTRES = (v && v.fiches && typeof v.fiches === "object") ? v.fiches : {};
+        if (!$("centreOverlay").hidden && !centreEdit) drawCentre();
       }, () => {});
       objRef = fs.collection("reglages").doc("objectifs");
       unsubObj = objRef.onSnapshot((d) => {
