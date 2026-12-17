@@ -887,8 +887,49 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       mv.onclick = (e) => { e.stopPropagation(); openMove(r); };
       c.append(mv);
     }
-    if (canWrite) { c.tabIndex = 0; c.onclick = () => openSheet(r); c.onkeydown = (e) => { if (e.key === "Enter" && e.target === c) openSheet(r); }; }
+    if (canWrite) { c.tabIndex = 0; c.onclick = () => { if (!c._glisse) openSheet(r); }; c.onkeydown = (e) => { if (e.key === "Enter" && e.target === c) openSheet(r); }; }
+    if (canWrite && r.date <= todayStr()) glisser(c, r);
     return c;
+  }
+
+  // Geste rapide sur une carte (examen passé ou du jour) : glisser à droite = Réussi, à gauche = Échec.
+  // Glisser de nouveau dans le même sens efface le résultat. Le défilement vertical reste normal.
+  function glisser(c, r) {
+    const SEUIL = 90;
+    let x0 = 0, y0 = 0, dx = 0, id = null, actif = false;
+    c.classList.add("swipeable");
+    const fin = (valider) => {
+      if (actif) {
+        c.style.transform = ""; c.classList.remove("swiping", "sw-ok", "sw-ko", "sw-ready");
+        if (valider && Math.abs(dx) >= SEUIL) {
+          const v = dx > 0 ? "reussi" : "echec";
+          if (navigator.vibrate) navigator.vibrate(15);
+          setResultat(r, r.resultat === v ? null : v);
+        }
+        c._glisse = true; setTimeout(() => { c._glisse = false; }, 350);
+      }
+      id = null; actif = false; dx = 0;
+    };
+    c.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" || e.target.closest("button, input, select, textarea, a")) return;
+      x0 = e.clientX; y0 = e.clientY; dx = 0; id = e.pointerId; actif = false;
+    });
+    c.addEventListener("pointermove", (e) => {
+      if (id !== e.pointerId) return;
+      const ddx = e.clientX - x0, ddy = e.clientY - y0;
+      if (!actif) {
+        if (Math.abs(ddy) > 10 && Math.abs(ddy) > Math.abs(ddx)) { id = null; return; }
+        if (Math.abs(ddx) < 14) return;
+        actif = true; c.classList.add("swiping");
+        try { c.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      dx = Math.max(-160, Math.min(160, ddx));
+      c.style.transform = "translateX(" + dx + "px) rotate(" + (dx / 80) + "deg)";
+      c.classList.toggle("sw-ok", dx > 0); c.classList.toggle("sw-ko", dx < 0);
+      c.classList.toggle("sw-ready", Math.abs(dx) >= SEUIL);
+    });
+    c.addEventListener("pointerup", () => fin(true));
+    c.addEventListener("pointercancel", () => fin(false));
   }
 
   async function setResultat(r, v) {

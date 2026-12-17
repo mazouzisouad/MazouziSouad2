@@ -697,6 +697,17 @@ h1 { font-size: 30px !important }
 .name.tbd, .mname.tbd, .dv-name.tbd, .fline .fname.tbd { font-weight: 400 !important; font-style: italic }
 /* Élèves planifiés : plus gras (taille inchangée) */
 .name:not(.tbd), .mname:not(.tbd), .dv-name:not(.tbd), .fline .fname:not(.tbd) { font-weight: 900 !important }
+/* Geste glisser : à droite Réussi (vert), à gauche Échec (rouge) */
+.card.swipeable { touch-action: pan-y; position: relative }
+.card.swiping { transition: none !important; user-select: none; -webkit-user-select: none; z-index: 2 }
+.card.swipeable:not(.swiping) { transition: transform .25s ease, background-color .2s }
+.card.sw-ok { background: #e6f5ea !important; border-color: #2e9d5b !important }
+.card.sw-ko { background: #fde9e7 !important; border-color: #d64535 !important }
+.card.sw-ok::after, .card.sw-ko::after { position: absolute; top: 14px; font: 800 17px/1 Inter, system-ui, sans-serif; padding: 8px 12px; border-radius: 999px; color: #fff; opacity: .45; pointer-events: none }
+.card.sw-ok::after { content: "✓ Réussi"; left: 14px; background: #2e9d5b }
+.card.sw-ko::after { content: "✗ Échec"; right: 14px; background: #d64535 }
+.card.sw-ready::after { opacity: 1; transform: scale(1.08) }
+.swipe-hint { font-size: 12.5px; color: var(--muted); margin: 2px 0 8px }
 </style>
 
 </head>
@@ -757,7 +768,7 @@ h1 { font-size: 30px !important }
   <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 17 déc. · noms des élèves en gras</p>
+  <p class="version">Version du 17 déc. · glisser une carte = Réussi / Échec</p>
 </div>
 </div>
 
