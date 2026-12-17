@@ -78,7 +78,7 @@ function cellules(entetes, r, id) {
     code: '',
     eleves: nom,
     resultats: r.resultat === 'reussi' ? 'Réussi ✅' : r.resultat === 'echec' ? 'Échec ❌' : '',
-    acc: `${r.accompagnateur || 'À définir'} ${paye(r.payeS)}${mt('S')}`,
+    acc: `${r.accompagnateur || 'À définir'} ${paye(r.payeS)}`,
     walid: paye(r.payeW) + mt('W'),
     brice: paye(r.payeB) + mt('B'),
   };
