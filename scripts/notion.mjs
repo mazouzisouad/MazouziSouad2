@@ -170,10 +170,11 @@ async function main() {
     return t;
   }
 
-  let ajoutes = 0, modifies = 0, retires = 0, crees = 0, dejaMain = 0, couleur = true;
+  let ajoutes = 0, modifies = 0, retires = 0, crees = 0, dejaMain = 0;
+  const TRAIT = '──────';
   const SEP = '\u200b'; // marque invisible des lignes de séparation du robot
-  const estSep = (row) => row.table_row.cells.some((c) => c.some((x) => (x.plain_text ?? x.text.content) === SEP));
-  const ligneSep = (n) => ({ object: 'block', type: 'table_row', table_row: { cells: Array.from({ length: n }, (_, i) => (i === 0 ? [{ type: 'text', text: { content: SEP } }] : [])) } });
+  const estSep = (row) => row.table_row.cells.some((c) => c.some((x) => (x.plain_text ?? x.text.content).includes(SEP)));
+  const ligneSep = (n) => ({ object: 'block', type: 'table_row', table_row: { cells: Array.from({ length: n }, (_, i) => [{ type: 'text', text: { content: TRAIT + (i === 0 ? SEP : '') } }]) } });
 
   // 3. Quels examens vont dans quel mois
   const placesAvant = new Map(); // id -> mois où il est déjà écrit
@@ -190,7 +191,7 @@ async function main() {
     parMois.get(k).push([id, r]);
   }
 
-  // 4. Pour chaque mois : les lignes du robot, groupées par date, avec une ligne de couleur entre chaque date
+  // 4. Pour chaque mois : les lignes du robot, groupées par date, avec une ligne de trait entre chaque date
   const moisATraiter = new Set([...parMois.keys(), ...[...tables.entries()].filter(([, t]) => t.lignes.some((row) => idRobot(row) || estSep(row))).map(([k]) => k)]);
   for (const k of [...moisATraiter].sort()) {
     const liste = parMois.get(k) || [];
@@ -212,8 +213,9 @@ async function main() {
     const memeForme = actuelles.length === plan.length && actuelles.every((row, i) => (plan[i] === 'sep' ? estSep(row) : idRobot(row) === plan[i].id));
     if (memeForme) {
       for (let i = 0; i < plan.length; i++) {
-        if (plan[i] === 'sep' || memes(actuelles[i].table_row.cells, plan[i].cells)) continue;
-        await notion('PATCH', `blocks/${actuelles[i].id}`, { table_row: { cells: plan[i].cells } }); modifies++; await pause(350);
+        const voulu = plan[i] === 'sep' ? ligneSep(n).table_row.cells : plan[i].cells;
+        if (memes(actuelles[i].table_row.cells, voulu)) continue;
+        await notion('PATCH', `blocks/${actuelles[i].id}`, { table_row: { cells: voulu } }); modifies++; await pause(350);
       }
       continue;
     }
@@ -232,15 +234,8 @@ async function main() {
     // si la ligne suivante est une ligne vide (séparation faite à la main), on se met après
     if (apres) { const j = t.lignes.indexOf(apres) + 1; if (t.lignes[j] && !t.lignes[j].table_row.cells.some((x) => texte(x))) apres = t.lignes[j]; }
     const blocs = plan.map((x) => (x === 'sep' ? ligneSep(n) : { object: 'block', type: 'table_row', table_row: { cells: x.cells } }));
-    if (couleur) blocs.forEach((b, i) => { if (plan[i] === 'sep') b.table_row.color = 'gray_background'; });
     const corps = { children: blocs, after: (apres || t.entete).id };
-    let res;
-    try { res = await notion('PATCH', `blocks/${t.table.id}/children`, corps); }
-    catch (e) {
-      if (!couleur || !/400/.test(e.message)) throw e;
-      couleur = false; blocs.forEach((b) => delete b.table_row.color);
-      res = await notion('PATCH', `blocks/${t.table.id}/children`, corps);
-    }
+    const res = await notion('PATCH', `blocks/${t.table.id}/children`, corps);
     await pause(350);
     const apresIds = new Set(liste.map(([id]) => id));
     ajoutes += [...apresIds].filter((id) => !avantIds.has(id)).length;
@@ -250,6 +245,6 @@ async function main() {
     const pos = apres ? t.lignes.indexOf(apres) + 1 : 0;
     t.lignes.splice(pos, 0, ...nouvelles);
   }
-  console.log(`Notion à jour : ${ajoutes} ajoutés, ${modifies} modifiés, ${retires} retirés, ${dejaMain} déjà écrits à la main, ${crees} mois créés.` + (couleur ? '' : ' (couleur des séparations refusée par Notion)'));
+  console.log(`Notion à jour : ${ajoutes} ajoutés, ${modifies} modifiés, ${retires} retirés, ${dejaMain} déjà écrits à la main, ${crees} mois créés.`);
 }
 main().catch((e) => { console.error(e.message); process.exit(1); });
