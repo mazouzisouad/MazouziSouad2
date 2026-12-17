@@ -172,9 +172,20 @@ async function main() {
 
   let ajoutes = 0, modifies = 0, retires = 0, crees = 0, dejaMain = 0;
   const TRAIT = '──────';
-  const SEP = '\u200b'; // marque invisible des lignes de séparation du robot
-  const estSep = (row) => row.table_row.cells.some((c) => c.some((x) => (x.plain_text ?? x.text.content).includes(SEP)));
-  const ligneSep = (n) => ({ object: 'block', type: 'table_row', table_row: { cells: Array.from({ length: n }, (_, i) => [{ type: 'text', text: { content: TRAIT + (i === 0 ? SEP : '') } }]) } });
+  const vide = (row) => !row.table_row.cells.some((c) => texte(c).replace(/\u200b/g, ''));
+  const estTrait = (row) => !vide(row) && row.table_row.cells.every((c) => /^─*$/.test(texte(c).replace(/\u200b/g, '')));
+  // ligne de séparation du robot : une ligne de traits, ou une ligne vide collée sous une ligne du robot
+  const seps = new Set();
+  for (const t of tables.values()) {
+    let precRobot = false;
+    for (const row of t.lignes) {
+      if (estTrait(row)) { seps.add(row.id); precRobot = true; }
+      else if (vide(row)) { if (precRobot) seps.add(row.id); }
+      else precRobot = !!idRobot(row);
+    }
+  }
+  const estSep = (row) => seps.has(row.id) || estTrait(row);
+  const ligneSep = (n) => ({ object: 'block', type: 'table_row', table_row: { cells: Array.from({ length: n }, (_, i) => [{ type: 'text', text: { content: TRAIT } }]) } });
 
   // 3. Quels examens vont dans quel mois
   const placesAvant = new Map(); // id -> mois où il est déjà écrit
