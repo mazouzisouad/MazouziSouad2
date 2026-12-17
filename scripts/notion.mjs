@@ -1,14 +1,24 @@
-// Recopie les examens de l'appli (pas les dates B) dans le tableau Notion « Dates d'examen (appli) »
-// de la page DATES EXAMENS/WALID. Sens unique : appli -> Notion. Lancé toutes les 15 minutes par GitHub Actions.
+// Recopie les examens de l'appli (pas les dates B) dans les tableaux par mois de la page Notion
+// « DATES EXAMENS/WALID » (bloc VOITURE), au même format que les mois remplis à la main.
+// Sens unique : appli -> Notion. Lancé toutes les 15 minutes par GitHub Actions.
+// - Le robot ne touche JAMAIS aux lignes écrites à la main.
+// - Ses lignes à lui se reconnaissent au nom de l'élève, qui est un lien vers l'appli.
+// - Un élève déjà écrit à la main dans le tableau du mois n'est pas ajouté une deuxième fois.
+// - Les nouveaux examens sont ajoutés à partir du mois en cours ; les mois manquants sont créés.
 // Aucun nom d'élève n'est écrit dans les journaux (seulement des nombres).
 const API_KEY = 'AIzaSyBuPC4GpVpRiOMQT1dZ6P8drNwg1OTcr0c';
 const PROJECT = 'exams-1101c';
-const NOTION_DB = '439439bafe9381769c7edf1add80b79a';
+const PAGE = '2b7b9006c5bf44949479627329bf2e7e';
+const SITE = 'https://mazouzisouad.github.io/MazouziSouad2/';
 const NV = '2022-06-28';
 const { ROBOT_EMAIL, ROBOT_PASSWORD, NOTION_TOKEN } = process.env;
 
-const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+const MOIS = ['JANVIER', 'FEVRIER', 'MARS', 'AVRIL', 'MAI', 'JUIN', 'JUILLET', 'AOUT', 'SEPTEMBRE', 'OCTOBRE', 'NOVEMBRE', 'DECEMBRE'];
+const ABREV = [['JANV', 'JAN'], ['FEV', 'FEVR'], ['MARS', 'MAR'], ['AVRIL', 'AVR'], ['MAI'], ['JUIN'], ['JUIL', 'JUILLET'], ['AOUT'], ['SEPT', 'SEP'], ['OCT'], ['NOV'], ['DEC']];
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const sansAccent = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const normNom = (s) => sansAccent(String(s || '')).toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+const euros = (n) => (Math.round(n * 100) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' €';
 
 function val(v) {
   if (!v) return undefined;
@@ -18,12 +28,9 @@ function val(v) {
   if ('doubleValue' in v) return v.doubleValue;
   return undefined;
 }
-const euros = (n) => (Math.round(n * 100) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' €';
-// petite empreinte pour savoir si un examen a changé depuis la dernière copie
-function empreinte(s) { let h = 5381; for (const c of s) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); }
 
 async function notion(method, path, body) {
-  for (let essai = 0; essai < 4; essai++) {
+  for (let essai = 0; essai < 5; essai++) {
     const r = await fetch('https://api.notion.com/v1/' + path, {
       method, headers: { Authorization: `Bearer ${NOTION_TOKEN}`, 'Notion-Version': NV, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
@@ -32,41 +39,79 @@ async function notion(method, path, body) {
     if (!r.ok) {
       const t = await r.text();
       if (r.status === 401) throw new Error('Clé Notion refusée (vérifiez le secret NOTION_TOKEN).');
-      if (r.status === 404) throw new Error('Tableau Notion introuvable : la connexion n\'a pas accès à la page DATES EXAMENS/WALID (menu ••• → Connexions).');
+      if (r.status === 404) throw new Error('Page Notion introuvable : ajoutez la connexion à la page DATES EXAMENS/WALID (menu ••• → Connexions).');
       throw new Error(`Notion ${r.status} : ${t.slice(0, 300)}`);
     }
     return r.json();
   }
   throw new Error('Notion ne répond pas, on réessaiera au prochain passage.');
 }
-
-function proprietes(r, id) {
-  const nom = typeof r.eleve === 'string' && r.eleve.trim() ? r.eleve.trim() : 'Élève à définir';
-  const [y, m] = r.date.split('-').map(Number);
-  const sel = (v) => (v ? { select: { name: String(v).slice(0, 100).replace(/,/g, ' ') } } : { select: null });
-  const paye = (b) => ({ select: { name: b === true ? '💸✅' : '💸❌' } });
-  const txt = (s) => ({ rich_text: s ? [{ text: { content: String(s).slice(0, 1900) } }] : [] });
-  const montants = ['W', 'B', 'S'].filter((k) => typeof r['montant' + k] === 'number' && r['montant' + k] > 0).map((k) => `${k} ${euros(r['montant' + k])}`).join(' · ');
-  const base = {
-    'Élèves': { title: [{ text: { content: nom.slice(0, 200) } }] },
-    Date: { date: { start: r.date } },
-    Lieu: sel(r.lieu),
-    'Acc exam': sel(r.accompagnateur),
-    'Résultats': sel(r.resultat === 'reussi' ? 'Réussi' : r.resultat === 'echec' ? 'Échec' : null),
-    Walid: paye(r.payeW), Brice: paye(r.payeB), S: paye(r.payeS),
-    Montants: txt(montants),
-    Commentaire: txt(r.commentaire),
-    Mois: txt(`${y}-${String(m).padStart(2, '0')} · ${MOIS[m - 1]} ${y}`),
-  };
-  const h = empreinte(JSON.stringify(base));
-  base['ID appli'] = txt(`${id}·${h}`);
-  return { props: base, h };
+async function enfants(id) {
+  const out = []; let cursor;
+  do {
+    const res = await notion('GET', `blocks/${id}/children?page_size=100` + (cursor ? `&start_cursor=${cursor}` : ''));
+    out.push(...res.results); cursor = res.has_more ? res.next_cursor : null;
+  } while (cursor);
+  return out;
 }
+const texte = (rt) => (rt || []).map((x) => x.plain_text).join('').trim();
+const titreBloc = (b) => texte((b[b.type] && b[b.type].rich_text) || []);
+
+// « DEC 2026 », « DECEMBRE 2026 », « Sept 2026 »… -> '2026-12'
+function moisDuTitre(t) {
+  const m = sansAccent(t).toUpperCase().match(/^([A-Z]+)\.?\s*(\d{4})\b/);
+  if (!m) return null;
+  for (let i = 0; i < 12; i++) if (m[1] === MOIS[i] || ABREV[i].includes(m[1])) return `${m[2]}-${String(i + 1).padStart(2, '0')}`;
+  return null;
+}
+// cellule date « 9/12 », « 09/12 » -> nombre comparable (mois*100 + jour)
+function cleDate(s) { const m = String(s).match(/(\d{1,2})\s*\/\s*(\d{1,2})/); return m ? Number(m[2]) * 100 + Number(m[1]) : null; }
+
+function cellules(entetes, r, id) {
+  const paye = (b) => (b === true ? '💸✅' : '💸❌');
+  const mt = (k) => (typeof r['montant' + k] === 'number' && r['montant' + k] > 0 ? ' ' + euros(r['montant' + k]) : '');
+  const [, mm, dd] = r.date.split('-');
+  const nom = typeof r.eleve === 'string' && r.eleve.trim() ? r.eleve.trim() : 'Élève à définir';
+  const valeurs = {
+    date: `${dd}/${mm}`,
+    lieu: r.lieu || '',
+    code: '',
+    eleves: nom,
+    resultats: r.resultat === 'reussi' ? 'Réussi ✅' : r.resultat === 'echec' ? 'Échec ❌' : '',
+    acc: `${r.accompagnateur || 'À définir'} ${paye(r.payeS)}${mt('S')}`,
+    walid: paye(r.payeW) + mt('W'),
+    brice: paye(r.payeB) + mt('B'),
+  };
+  return entetes.map((h) => {
+    const v = (valeurs[h] || '').slice(0, 1900);
+    if (h === 'eleves') return [{ type: 'text', text: { content: v, link: { url: `${SITE}#exam=${id}` } } }];
+    return v ? [{ type: 'text', text: { content: v } }] : [];
+  });
+}
+function cleEntete(s) {
+  const t = sansAccent(s).toLowerCase().trim();
+  if (t.startsWith('date')) return 'date';
+  if (t.startsWith('lieu')) return 'lieu';
+  if (t.startsWith('code')) return 'code';
+  if (t.startsWith('eleve')) return 'eleves';
+  if (t.startsWith('resultat')) return 'resultats';
+  if (t.startsWith('acc')) return 'acc';
+  if (t.startsWith('walid')) return 'walid';
+  if (t.startsWith('brice')) return 'brice';
+  return '';
+}
+const idRobot = (row) => {
+  for (const c of row.table_row.cells) for (const x of c) { const u = x.href || (x.text && x.text.link && x.text.link.url) || ''; const m = u.match(/#exam=([A-Za-z0-9]+)/); if (m) return m[1]; }
+  return null;
+};
+const memes = (a, b) => JSON.stringify(a.map((c) => c.map((x) => [x.plain_text ?? x.text.content, x.href ?? (x.text && x.text.link ? x.text.link.url : null)]))) ===
+  JSON.stringify(b.map((c) => c.map((x) => [x.text.content, x.text.link ? x.text.link.url : null])));
 
 async function main() {
   if (!NOTION_TOKEN) { console.log('NOTION_TOKEN pas encore configuré : rien à faire.'); return; }
   if (!ROBOT_EMAIL || !ROBOT_PASSWORD) throw new Error('Secrets manquants (ROBOT_EMAIL, ROBOT_PASSWORD).');
 
+  // 1. Les examens de l'appli
   const auth = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${API_KEY}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: ROBOT_EMAIL, password: ROBOT_PASSWORD, returnSecureToken: true }),
@@ -85,30 +130,87 @@ async function main() {
     if (r.type === 'B' || typeof r.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) continue;
     exams.set(x.document.name.split('/').pop(), r);
   }
+  const p = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
+  const ceMois = p;
 
-  // Ce qui est déjà dans Notion
-  const deja = new Map();
-  let cursor;
-  do {
-    const res = await notion('POST', `databases/${NOTION_DB}/query`, cursor ? { start_cursor: cursor, page_size: 100 } : { page_size: 100 });
-    for (const p of res.results) {
-      const t = (p.properties['ID appli'] && p.properties['ID appli'].rich_text || []).map((x) => x.plain_text).join('');
-      const [id, h] = t.split('·');
-      if (id) deja.set(id, { page: p.id, h });
+  // 2. La page Notion : bloc VOITURE, puis un tableau par mois
+  const voiture = (await enfants(PAGE)).find((b) => b.type === 'toggle' && /^VOITURE\b/i.test(titreBloc(b)));
+  if (!voiture) throw new Error('Bloc « VOITURE » introuvable dans la page Notion.');
+  const blocsMois = (await enfants(voiture.id)).filter((b) => b.type === 'toggle');
+  const tables = new Map(); // '2026-12' -> { toggle, table, entetes, lignes }
+  for (const t of blocsMois) {
+    const k = moisDuTitre(titreBloc(t));
+    if (!k || tables.has(k)) continue;
+    const table = (await enfants(t.id)).find((b) => b.type === 'table');
+    if (!table) continue;
+    const rows = (await enfants(table.id)).filter((b) => b.type === 'table_row');
+    if (!rows.length) continue;
+    tables.set(k, { toggle: t, table, entete: rows[0], entetes: rows[0].table_row.cells.map((c) => cleEntete(texte(c))), lignes: rows.slice(1) });
+  }
+
+  async function tableDuMois(k) {
+    if (tables.has(k)) return tables.get(k);
+    const [y, m] = k.split('-').map(Number);
+    // on le place après le dernier mois qui le précède
+    const avant = [...tables.entries()].filter(([kk]) => kk < k).sort((a, b) => a[0].localeCompare(b[0])).pop();
+    const corps = { children: [{ object: 'block', type: 'toggle', toggle: { rich_text: [{ type: 'text', text: { content: `${MOIS[m - 1]} ${y}` } }] } }] };
+    if (avant) corps.after = avant[1].toggle.id;
+    const tg = (await notion('PATCH', `blocks/${voiture.id}/children`, corps)).results[0];
+    await pause(350);
+    const entetes = ['date', 'lieu', 'code', 'eleves', 'resultats', 'acc', 'walid', 'brice'];
+    const noms = ['Date', 'Lieu', 'Code', 'Élèves', 'Résultats', 'Acc exam', 'Walid', 'Brice'];
+    const tb = (await notion('PATCH', `blocks/${tg.id}/children`, { children: [{ object: 'block', type: 'table', table: {
+      table_width: 8, has_column_header: true, has_row_header: false,
+      children: [{ object: 'block', type: 'table_row', table_row: { cells: noms.map((n) => [{ type: 'text', text: { content: n } }]) } }],
+    } }] })).results[0];
+    await pause(350);
+    const t = { toggle: tg, table: tb, entetes, lignes: [] };
+    tables.set(k, t); crees++;
+    return t;
+  }
+
+  let ajoutes = 0, modifies = 0, retires = 0, crees = 0, dejaMain = 0;
+  // 3. Mettre à jour ou retirer les lignes du robot
+  const places = new Set();
+  for (const [k, t] of tables) {
+    for (const row of [...t.lignes]) {
+      const id = idRobot(row); if (!id) continue;
+      const r = exams.get(id);
+      if (!r || r.date.slice(0, 7) !== k || places.has(id)) {
+        await notion('DELETE', `blocks/${row.id}`); retires++; await pause(350);
+        t.lignes.splice(t.lignes.indexOf(row), 1);
+        continue;
+      }
+      places.add(id);
+      const voulu = cellules(t.entetes, r, id);
+      if (!memes(row.table_row.cells, voulu)) { await notion('PATCH', `blocks/${row.id}`, { table_row: { cells: voulu } }); modifies++; await pause(350); }
     }
-    cursor = res.has_more ? res.next_cursor : null;
-  } while (cursor);
-
-  let crees = 0, modifies = 0, retires = 0;
-  for (const [id, r] of exams) {
-    const { props, h } = proprietes(r, id);
-    const d = deja.get(id);
-    if (!d) { await notion('POST', 'pages', { parent: { database_id: NOTION_DB }, properties: props }); crees++; await pause(350); }
-    else if (d.h !== h) { await notion('PATCH', `pages/${d.page}`, { properties: props }); modifies++; await pause(350); }
   }
-  for (const [id, d] of deja) {
-    if (!exams.has(id)) { await notion('PATCH', `pages/${d.page}`, { archived: true }); retires++; await pause(350); }
+  // 4. Ajouter les nouveaux examens (à partir du mois en cours), dans l'ordre des dates
+  const nouveaux = [...exams.entries()].filter(([id, r]) => !places.has(id) && r.date.slice(0, 7) >= ceMois).sort((a, b) => a[1].date.localeCompare(b[1].date));
+  for (const [id, r] of nouveaux) {
+    const k = r.date.slice(0, 7);
+    const t = await tableDuMois(k);
+    const iE = t.entetes.indexOf('eleves');
+    // élève déjà écrit à la main dans ce mois ? on ne le rajoute pas
+    if (typeof r.eleve === 'string' && r.eleve.trim() && iE >= 0 && t.lignes.some((row) => !idRobot(row) && normNom(texte(row.table_row.cells[iE])) === normNom(r.eleve))) { dejaMain++; continue; }
+    // position : après la dernière ligne remplie dont la date est avant ou le même jour
+    const iD = t.entetes.indexOf('date'), cible = Number(r.date.slice(5, 7)) * 100 + Number(r.date.slice(8, 10));
+    let apres = null, courante = null;
+    for (const row of t.lignes) {
+      const cells = row.table_row.cells;
+      const c = iD >= 0 ? cleDate(texte(cells[iD])) : null; if (c !== null) courante = c;
+      const remplie = cells.some((x) => texte(x));
+      if (remplie && courante !== null && courante <= cible) apres = row;
+    }
+    const corps = { children: [{ object: 'block', type: 'table_row', table_row: { cells: cellules(t.entetes, r, id) } }] };
+    if (apres) corps.after = apres.id;
+    else if (t.entete) corps.after = t.entete.id; // avant toutes les lignes : juste après l'en-tête
+    const res = await notion('PATCH', `blocks/${t.table.id}/children`, corps);
+    const nv = res.results.find((b) => b.type === 'table_row' && idRobot(b) === id) || res.results[0];
+    if (apres) t.lignes.splice(t.lignes.indexOf(apres) + 1, 0, nv); else if (t.entete) t.lignes.unshift(nv); else t.lignes.push(nv);
+    ajoutes++; await pause(350);
   }
-  console.log(`Notion à jour : ${exams.size} examens, ${crees} ajoutés, ${modifies} modifiés, ${retires} retirés.`);
+  console.log(`Notion à jour : ${ajoutes} ajoutés, ${modifies} modifiés, ${retires} retirés, ${dejaMain} déjà écrits à la main, ${crees} mois créés.`);
 }
 main().catch((e) => { console.error(e.message); process.exit(1); });
