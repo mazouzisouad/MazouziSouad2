@@ -692,6 +692,9 @@ h1 { font-size: 30px !important }
 #sheet.locked .chips, #sheet.locked .monts, #sheet.locked input:not(#voiceText) { opacity: .6; pointer-events: none }
 .lockline { font-size: 12px; color: var(--muted) }
 @media (prefers-color-scheme: dark) { .lockbar { background: #3a3128; border-color: #6a5a44; color: #e9dcc6 } }
+/* Élève planifié = nom en gras ; élève à définir = écriture fine en italique */
+.name:not(.tbd), .mname:not(.tbd), .dv-name:not(.tbd), .fline .fname:not(.tbd) { font-weight: 800 !important }
+.name.tbd, .mname.tbd, .dv-name.tbd, .fline .fname.tbd { font-weight: 400 !important; font-style: italic }
 </style>
 
 </head>
@@ -752,7 +755,7 @@ h1 { font-size: 30px !important }
   <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 16 déc. · fiche accompagnateur + verrou</p>
+  <p class="version">Version du 17 déc. · noms des élèves en gras</p>
 </div>
 </div>
 
