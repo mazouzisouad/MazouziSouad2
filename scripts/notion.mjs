@@ -84,7 +84,7 @@ function cellules(entetes, r, id) {
   };
   return entetes.map((h) => {
     const v = (valeurs[h] || '').slice(0, 1900);
-    if (h === 'eleves') return [{ type: 'text', text: { content: v, link: { url: `${SITE}#exam=${id}` } }, annotations: { bold: v !== 'Élève à définir', italic: v === 'Élève à définir' } }];
+    if (h === 'eleves') return [{ type: 'text', text: { content: v, link: { url: `${SITE}#exam=${id}` } }, annotations: v !== 'Élève à définir' ? { bold: true, color: 'yellow_background' } : { italic: true, color: 'gray' } }];
     return v ? [{ type: 'text', text: { content: v } }] : [];
   });
 }
@@ -104,7 +104,7 @@ const idRobot = (row) => {
   for (const c of row.table_row.cells) for (const x of c) { const u = x.href || (x.text && x.text.link && x.text.link.url) || ''; const m = u.match(/#exam=([A-Za-z0-9]+)/); if (m) return m[1]; }
   return null;
 };
-const gras = (x) => [!!(x.annotations && x.annotations.bold), !!(x.annotations && x.annotations.italic)];
+const gras = (x) => [!!(x.annotations && x.annotations.bold), !!(x.annotations && x.annotations.italic), (x.annotations && x.annotations.color) || 'default'];
 const memes = (a, b) => JSON.stringify(a.map((c) => c.map((x) => [x.plain_text ?? x.text.content, x.href ?? (x.text && x.text.link ? x.text.link.url : null), ...gras(x)]))) ===
   JSON.stringify(b.map((c) => c.map((x) => [x.text.content, x.text.link ? x.text.link.url : null, ...gras(x)])));
 
