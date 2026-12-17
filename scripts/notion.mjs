@@ -164,53 +164,92 @@ async function main() {
       children: [{ object: 'block', type: 'table_row', table_row: { cells: noms.map((n) => [{ type: 'text', text: { content: n } }]) } }],
     } }] })).results[0];
     await pause(350);
-    const t = { toggle: tg, table: tb, entetes, lignes: [] };
+    const entete = (await enfants(tb.id)).find((b) => b.type === 'table_row');
+    const t = { toggle: tg, table: tb, entete, entetes, lignes: [] };
     tables.set(k, t); crees++;
     return t;
   }
 
-  let ajoutes = 0, modifies = 0, retires = 0, crees = 0, dejaMain = 0;
-  // 3. Mettre à jour ou retirer les lignes du robot
-  const places = new Set();
-  for (const [k, t] of tables) {
-    for (const row of [...t.lignes]) {
-      const id = idRobot(row); if (!id) continue;
-      const r = exams.get(id);
-      if (!r || r.date.slice(0, 7) !== k || places.has(id)) {
-        await notion('DELETE', `blocks/${row.id}`); retires++; await pause(350);
-        t.lignes.splice(t.lignes.indexOf(row), 1);
-        continue;
-      }
-      places.add(id);
-      const voulu = cellules(t.entetes, r, id);
-      if (!memes(row.table_row.cells, voulu)) { await notion('PATCH', `blocks/${row.id}`, { table_row: { cells: voulu } }); modifies++; await pause(350); }
-    }
-  }
-  // 4. Ajouter les nouveaux examens (à partir du mois en cours), dans l'ordre des dates
-  const nouveaux = [...exams.entries()].filter(([id, r]) => !places.has(id) && r.date.slice(0, 7) >= ceMois).sort((a, b) => a[1].date.localeCompare(b[1].date));
-  for (const [id, r] of nouveaux) {
+  let ajoutes = 0, modifies = 0, retires = 0, crees = 0, dejaMain = 0, couleur = true;
+  const SEP = '\u200b'; // marque invisible des lignes de séparation du robot
+  const estSep = (row) => row.table_row.cells.some((c) => c.some((x) => (x.plain_text ?? x.text.content) === SEP));
+  const ligneSep = (n) => ({ object: 'block', type: 'table_row', table_row: { cells: Array.from({ length: n }, (_, i) => (i === 0 ? [{ type: 'text', text: { content: SEP } }] : [])) } });
+
+  // 3. Quels examens vont dans quel mois
+  const placesAvant = new Map(); // id -> mois où il est déjà écrit
+  for (const [k, t] of tables) for (const row of t.lignes) { const id = idRobot(row); if (id && !placesAvant.has(id)) placesAvant.set(id, k); }
+  const parMois = new Map();
+  for (const [id, r] of [...exams.entries()].sort((a, b) => a[1].date.localeCompare(b[1].date) || (a[1].lieu || '').localeCompare(b[1].lieu || ''))) {
     const k = r.date.slice(0, 7);
-    const t = await tableDuMois(k);
-    const iE = t.entetes.indexOf('eleves');
-    // élève déjà écrit à la main dans ce mois ? on ne le rajoute pas
-    if (typeof r.eleve === 'string' && r.eleve.trim() && iE >= 0 && t.lignes.some((row) => !idRobot(row) && normNom(texte(row.table_row.cells[iE])) === normNom(r.eleve))) { dejaMain++; continue; }
-    // position : après la dernière ligne remplie dont la date est avant ou le même jour
-    const iD = t.entetes.indexOf('date'), cible = Number(r.date.slice(5, 7)) * 100 + Number(r.date.slice(8, 10));
+    if (placesAvant.get(id) !== k && k < ceMois) continue; // les anciens mois ne reçoivent pas de nouvelles lignes
+    if (placesAvant.get(id) !== k) {
+      const t = tables.get(k), iE = t ? t.entetes.indexOf('eleves') : -1;
+      if (t && typeof r.eleve === 'string' && r.eleve.trim() && iE >= 0 && t.lignes.some((row) => !idRobot(row) && !estSep(row) && normNom(texte(row.table_row.cells[iE])) === normNom(r.eleve))) { dejaMain++; continue; }
+    }
+    if (!parMois.has(k)) parMois.set(k, []);
+    parMois.get(k).push([id, r]);
+  }
+
+  // 4. Pour chaque mois : les lignes du robot, groupées par date, avec une ligne de couleur entre chaque date
+  const moisATraiter = new Set([...parMois.keys(), ...[...tables.entries()].filter(([, t]) => t.lignes.some((row) => idRobot(row) || estSep(row))).map(([k]) => k)]);
+  for (const k of [...moisATraiter].sort()) {
+    const liste = parMois.get(k) || [];
+    const t = liste.length ? await tableDuMois(k) : tables.get(k);
+    const n = t.entetes.length, iD = t.entetes.indexOf('date'), iL = t.entetes.indexOf('lieu');
+    // plan voulu : [{id, cells}] et 'sep'
+    const plan = [];
+    liste.forEach(([id, r], i) => {
+      const prec = i > 0 ? liste[i - 1][1] : null;
+      const cells = cellules(t.entetes, r, id);
+      if (prec && prec.date === r.date) {
+        if (iD >= 0) cells[iD] = [];
+        if (iL >= 0 && (prec.lieu || '') === (r.lieu || '')) cells[iL] = [];
+      }
+      plan.push({ id, cells });
+      if (i === liste.length - 1 || liste[i + 1][1].date !== r.date) plan.push('sep');
+    });
+    const actuelles = t.lignes.filter((row) => idRobot(row) || estSep(row));
+    const memeForme = actuelles.length === plan.length && actuelles.every((row, i) => (plan[i] === 'sep' ? estSep(row) : idRobot(row) === plan[i].id));
+    if (memeForme) {
+      for (let i = 0; i < plan.length; i++) {
+        if (plan[i] === 'sep' || memes(actuelles[i].table_row.cells, plan[i].cells)) continue;
+        await notion('PATCH', `blocks/${actuelles[i].id}`, { table_row: { cells: plan[i].cells } }); modifies++; await pause(350);
+      }
+      continue;
+    }
+    // sinon on réécrit le bloc du robot pour ce mois (les lignes écrites à la main ne bougent pas)
+    const avantIds = new Set(actuelles.map(idRobot).filter(Boolean));
+    for (const row of actuelles) { await notion('DELETE', `blocks/${row.id}`); await pause(350); }
+    t.lignes = t.lignes.filter((row) => !actuelles.includes(row));
+    if (!plan.length) { retires += avantIds.size; continue; }
+    // position : après la dernière ligne écrite à la main dont la date est avant la première date du robot
+    const cible = Number(liste[0][1].date.slice(5, 7)) * 100 + Number(liste[0][1].date.slice(8, 10));
     let apres = null, courante = null;
     for (const row of t.lignes) {
-      const cells = row.table_row.cells;
-      const c = iD >= 0 ? cleDate(texte(cells[iD])) : null; if (c !== null) courante = c;
-      const remplie = cells.some((x) => texte(x));
-      if (remplie && courante !== null && courante <= cible) apres = row;
+      const c = iD >= 0 ? cleDate(texte(row.table_row.cells[iD])) : null; if (c !== null) courante = c;
+      if (row.table_row.cells.some((x) => texte(x)) && courante !== null && courante <= cible) apres = row;
     }
-    const corps = { children: [{ object: 'block', type: 'table_row', table_row: { cells: cellules(t.entetes, r, id) } }] };
-    if (apres) corps.after = apres.id;
-    else if (t.entete) corps.after = t.entete.id; // avant toutes les lignes : juste après l'en-tête
-    const res = await notion('PATCH', `blocks/${t.table.id}/children`, corps);
-    const nv = res.results.find((b) => b.type === 'table_row' && idRobot(b) === id) || res.results[0];
-    if (apres) t.lignes.splice(t.lignes.indexOf(apres) + 1, 0, nv); else if (t.entete) t.lignes.unshift(nv); else t.lignes.push(nv);
-    ajoutes++; await pause(350);
+    // si la ligne suivante est une ligne vide (séparation faite à la main), on se met après
+    if (apres) { const j = t.lignes.indexOf(apres) + 1; if (t.lignes[j] && !t.lignes[j].table_row.cells.some((x) => texte(x))) apres = t.lignes[j]; }
+    const blocs = plan.map((x) => (x === 'sep' ? ligneSep(n) : { object: 'block', type: 'table_row', table_row: { cells: x.cells } }));
+    if (couleur) blocs.forEach((b, i) => { if (plan[i] === 'sep') b.table_row.color = 'gray_background'; });
+    const corps = { children: blocs, after: (apres || t.entete).id };
+    let res;
+    try { res = await notion('PATCH', `blocks/${t.table.id}/children`, corps); }
+    catch (e) {
+      if (!couleur || !/400/.test(e.message)) throw e;
+      couleur = false; blocs.forEach((b) => delete b.table_row.color);
+      res = await notion('PATCH', `blocks/${t.table.id}/children`, corps);
+    }
+    await pause(350);
+    const apresIds = new Set(liste.map(([id]) => id));
+    ajoutes += [...apresIds].filter((id) => !avantIds.has(id)).length;
+    retires += [...avantIds].filter((id) => !apresIds.has(id)).length;
+    modifies += [...apresIds].filter((id) => avantIds.has(id)).length ? 1 : 0;
+    const nouvelles = res.results.filter((b) => b.type === 'table_row' && (idRobot(b) || estSep(b)));
+    const pos = apres ? t.lignes.indexOf(apres) + 1 : 0;
+    t.lignes.splice(pos, 0, ...nouvelles);
   }
-  console.log(`Notion à jour : ${ajoutes} ajoutés, ${modifies} modifiés, ${retires} retirés, ${dejaMain} déjà écrits à la main, ${crees} mois créés.`);
+  console.log(`Notion à jour : ${ajoutes} ajoutés, ${modifies} modifiés, ${retires} retirés, ${dejaMain} déjà écrits à la main, ${crees} mois créés.` + (couleur ? '' : ' (couleur des séparations refusée par Notion)'));
 }
 main().catch((e) => { console.error(e.message); process.exit(1); });
