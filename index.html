@@ -671,6 +671,9 @@ h1 { font-size: 30px !important }
 @keyframes tombe { 0% { transform: translateY(0) rotate(0) } 100% { transform: translateY(105vh) rotate(260deg); opacity: 0 } }
 @media (prefers-color-scheme: dark) { .pill.absp { background: #4a2a1a; color: #f7c9a8; border-color: #7a4528 } .abshint { color: #f0a77c } }
 #listeAbs .lline { display: flex; align-items: center; gap: 8px } #listeAbs .lname { white-space: nowrap; flex: none } #listeAbs .lused { flex: 1; min-width: 0; font-size: 12.5px; text-align: right }
+.rankbar i.wait { background: #8a6d4b }
+@media (prefers-color-scheme: dark) { .rankbar i.wait { background: #c9a77c } }
+.attente .rankpct { white-space: nowrap }
 </style>
 
 </head>
@@ -731,7 +734,7 @@ h1 { font-size: 30px !important }
   <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 16 déc. · absences + saison</p>
+  <p class="version">Version du 16 déc. · délai d'attente par centre</p>
 </div>
 </div>
 

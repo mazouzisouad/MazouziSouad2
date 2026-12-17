@@ -733,6 +733,40 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const ok = items.filter(r => r.resultat === "reussi").length, ko = items.filter(r => r.resultat === "echec").length, n = ok + ko;
     return n ? { ok, ko, n, pct: Math.round(ok * 100 / n) } : null;
   }
+  // ---------- délai moyen d'attente (entre l'ajout dans l'appli et le jour de l'examen) ----------
+  function creeDate(r) {
+    const c = r.creeLe; if (!c) return null;
+    let d = null;
+    if (typeof c.toDate === "function") d = c.toDate();
+    else if (typeof c.seconds === "number") d = new Date(c.seconds * 1000);
+    else if (typeof c === "string" && !isNaN(Date.parse(c))) d = new Date(c);
+    if (!d || isNaN(d)) return null;
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function attente(items) {
+    const j = items.map(r => { const c = creeDate(r); return c ? Math.round((parse(r.date) - parse(c)) / 86400000) : null; }).filter(x => x !== null && x >= 0 && x <= 400);
+    return j.length ? { moy: Math.round(j.reduce((a, b) => a + b, 0) / j.length), n: j.length, min: Math.min(...j), max: Math.max(...j) } : null;
+  }
+  const jours = (n) => n + " jour" + (n > 1 ? "s" : "");
+  function boxAttente(groups) {
+    const lignes = groups.map(([n, items]) => [n, attente(items)]).filter(([, a]) => a).sort((a, b) => a[1].moy - b[1].moy);
+    const box = el("section", "month rank attente");
+    const head = el("div", "month-head");
+    head.append(el("h2", null, "⏳ Délai moyen d'attente"));
+    const glob = attente(rows); if (glob) head.append(el("span", "pill nextp", "Global : " + jours(glob.moy)));
+    box.append(head);
+    box.append(el("p", "hint", "Nombre de jours entre le moment où la date est ajoutée dans l'appli et le jour de l'examen."));
+    if (!lignes.length) { box.append(el("p", "hint", "Pas encore assez d'examens pour calculer le délai.")); return box; }
+    const max = Math.max(...lignes.map(([, a]) => a.moy), 1);
+    lignes.forEach(([n, a], i) => {
+      const line = el("div", "rankline");
+      const nom = el("span", "rankname"); nom.append(el("b", null, (i === 0 ? "⚡ " : "") + "📍 "), n);
+      const bar = el("span", "rankbar"); const fill = el("i", "wait"); fill.style.width = Math.max(4, Math.round(a.moy * 100 / max)) + "%"; bar.append(fill);
+      line.append(nom, bar, el("span", "rankpct", jours(a.moy)), el("span", "rankn", "de " + a.min + " à " + jours(a.max) + " · " + a.n + " examen" + (a.n > 1 ? "s" : "")));
+      box.append(line);
+    });
+    return box;
+  }
   // Classement (centres ou accompagnateurs) par taux de réussite, avec une barre
   function classement(groups, parLieu) {
     const lignes = groups.map(([n, items]) => [n, taux(items)]).filter(([, t]) => t).sort((a, b) => b[1].pct - a[1].pct || b[1].n - a[1].n);
@@ -763,7 +797,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const groups = names.map(n => [n, rows.filter(r => r[champ] === n)]);
     const sans = rows.filter(r => !(r[champ] && r[champ].trim()));
     if (sans.length) groups.push(["", sans]);
-    if (parLieu) list.append(classement(groups.filter(([n]) => n), parLieu));
+    if (parLieu) { list.append(classement(groups.filter(([n]) => n), parLieu)); list.append(boxAttente(groups.filter(([n]) => n))); }
     groups.forEach(([name, items]) => {
       const next = items.filter(r => r.date >= today).sort((a, b) => a.date.localeCompare(b.date));
       const past = items.filter(r => r.date < today).sort((a, b) => b.date.localeCompare(a.date));
@@ -775,6 +809,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       const stats = el("div", "month-stats");
       if (!parLieu && name) stats.append(el("span", "pill nextp", items.length + " au total"));
       stats.append(el("span", "pill", next.length ? next.length + " à venir" : "Aucun à venir"));
+      const at = parLieu ? attente(items) : null; if (at) stats.append(el("span", "pill nextp", "⏳ " + jours(at.moy) + " d'attente en moyenne"));
       const tx = parLieu ? taux(items) : null; if (tx) stats.append(el("span", "pill " + (tx.pct >= 60 ? "res-ok" : tx.pct >= 40 ? "tbdp" : "res-ko"), "🎯 " + tx.pct + " % de réussite (" + tx.ok + "/" + tx.n + ")"));
       if (past.length) stats.append(el("span", "pill", past.length + " passé" + (past.length > 1 ? "s" : "")));
       head.append(title, stats);
