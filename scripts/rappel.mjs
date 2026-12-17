@@ -1,4 +1,5 @@
 // Rappel deux jours avant : prévient (notification ntfy) s'il y a dans 2 jours des examens sans nom d'élève ou sans accompagnateur.
+// Résultat oublié : prévient aussi si un examen passé (7 derniers jours) avec un élève n'a pas encore de résultat.
 // Lancé chaque jour vers 10h (heure de Paris) par GitHub Actions. Aucune donnée d'élève n'est écrite dans les journaux.
 const API_KEY = 'AIzaSyBuPC4GpVpRiOMQT1dZ6P8drNwg1OTcr0c';
 const PROJECT = 'exams-1101c';
@@ -46,6 +47,37 @@ async function main() {
   const sansNom = docs.filter((f) => vide(f, 'eleve') || vide(f, 'accompagnateur'));
   const nNom = docs.filter((f) => vide(f, 'eleve')).length, nAcc = docs.filter((f) => vide(f, 'accompagnateur')).length;
   console.log(`Examens dans 2 jours : ${docs.length}, à compléter : ${sansNom.length}`);
+
+  // Résultats oubliés : examens d'hier à il y a 7 jours, avec un élève, sans Réussi / Échec
+  const jourISO = (ms) => { const x = parisParts(new Date(ms)); return `${x.y}-${String(x.m).padStart(2, '0')}-${String(x.d).padStart(2, '0')}`; };
+  const debut = jourISO(now.getTime() - 7 * 24 * 3600 * 1000), aujourdhui = jourISO(now.getTime());
+  const q2 = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents:runQuery`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'dates_examen' }], where: { compositeFilter: { op: 'AND', filters: [
+      { fieldFilter: { field: { fieldPath: 'date' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: debut } } },
+      { fieldFilter: { field: { fieldPath: 'date' }, op: 'LESS_THAN', value: { stringValue: aujourdhui } } },
+    ] } } } }),
+  });
+  if (!q2.ok) throw new Error('Lecture des examens passés impossible (' + q2.status + ').');
+  const oublis = (await q2.json()).filter((x) => x.document).map((x) => x.document.fields || {})
+    .filter((f) => !vide(f, 'eleve') && !(f.resultat && f.resultat.stringValue));
+  console.log(`Examens des 7 derniers jours sans résultat : ${oublis.length}`);
+  if (oublis.length) {
+    const parJour = {};
+    oublis.forEach((f) => { const d = f.date.stringValue; parJour[d] = (parJour[d] || 0) + 1; });
+    const liste = Object.entries(parJour).sort().map(([d, n]) => {
+      const [y, m, j] = d.split('-').map(Number); const dd = new Date(Date.UTC(y, m - 1, j, 12));
+      return `${JOURS[dd.getUTCDay()]} ${j} ${MOIS[m - 1]} (${n})`;
+    }).join(', ');
+    const nb = oublis.length;
+    const r2 = await fetch('https://ntfy.sh/', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic: NTFY_TOPIC, title: `Résultat à saisir (${nb} élève${nb > 1 ? 's' : ''})`,
+        message: `Pas encore de Réussi / Échec pour : ${liste}. Touchez pour les saisir.`, tags: ['memo'], click: SITE, priority: 3 }),
+    });
+    if (!r2.ok) throw new Error('Envoi de la notification impossible (' + r2.status + ').');
+    console.log('Notification « résultat à saisir » envoyée.');
+  }
 
   const jour = new Date(Date.UTC(t.y, t.m - 1, t.d, 12));
   const quand = `${JOURS[jour.getUTCDay()]} ${t.d} ${MOIS[t.m - 1]}`;
