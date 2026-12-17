@@ -1316,6 +1316,52 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   $("centreOverlay").addEventListener("click", (e) => { if (e.target === $("centreOverlay")) fermerCentre(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("centreOverlay").hidden) fermerCentre(); });
 
+  // ---------- raccourci Siri : « Dis Siri, prochains examens » ----------
+  const SIRI_URL = location.origin + location.pathname + "?siri=1";
+  let siriAttente = /[?&]siri=1\b/.test(location.search);
+  if (siriAttente) { try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {} }
+  function prochainsSiri() {
+    const today = todayStr();
+    return allRows.filter(r => r.type !== "B" && r.date >= today).sort((a, b) => a.date.localeCompare(b.date) || nameOf(a).localeCompare(nameOf(b))).slice(0, 3);
+  }
+  function quandDit(iso) {
+    const dd = Math.round((parse(iso) - parse(todayStr())) / 86400000);
+    return dd === 0 ? "aujourd'hui" : dd === 1 ? "demain" : longDate(iso);
+  }
+  function texteSiri(list) {
+    if (!list.length) return "Aucun examen de prévu pour le moment.";
+    return list.map((r, i) => (i === 0 ? "Prochain examen : " : "Ensuite : ") + quandDit(r.date) + (r.lieu ? ", à " + r.lieu : "") + ", " + (noName(r) ? "place libre, élève à définir" : r.eleve.trim()) + ".").join(" ");
+  }
+  function lireSiri(txt) {
+    try {
+      if (!("speechSynthesis" in window)) return false;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(txt); u.lang = "fr-FR"; u.rate = 1;
+      const v = speechSynthesis.getVoices().find(x => /^fr/i.test(x.lang)); if (v) u.voice = v;
+      speechSynthesis.speak(u); return true;
+    } catch (e) { return false; }
+  }
+  function ouvrirSiri() {
+    const list = prochainsSiri(), box = $("siriBody"); box.replaceChildren();
+    if (!list.length) box.append(el("p", "hint", "Aucun examen de prévu pour le moment."));
+    list.forEach(r => {
+      const d = el("div", "siriline");
+      d.append(el("span", "siriwhen", quandDit(r.date).replace(/^./, c => c.toUpperCase())), el("span", "fname" + (noName(r) ? " tbd" : ""), nameOf(r)), el("span", "flieu", r.lieu ? "📍 " + r.lieu : "Lieu à définir"));
+      if (canWrite) { d.tabIndex = 0; d.onclick = () => { fermerSiri(); openSheet(r); }; }
+      box.append(d);
+    });
+    $("siriOverlay").hidden = false;
+    lireSiri(texteSiri(list));
+  }
+  function fermerSiri() { $("siriOverlay").hidden = true; try { speechSynthesis.cancel(); } catch (e) {} }
+  $("siriLire").onclick = () => { if (!lireSiri(texteSiri(prochainsSiri()))) toast("La lecture à voix haute n'est pas disponible ici"); };
+  $("siriClose").onclick = fermerSiri;
+  $("siriOverlay").addEventListener("click", (e) => { if (e.target === $("siriOverlay")) fermerSiri(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("siriOverlay").hidden) fermerSiri(); });
+  $("siriLien").textContent = SIRI_URL;
+  $("siriCopier").onclick = async () => { try { await navigator.clipboard.writeText(SIRI_URL); toast("Lien copié ✓ : collez-le dans le raccourci"); } catch (e) { toast("Copie impossible : recopiez le lien à la main"); } };
+  $("siriTester").onclick = () => { $("listesOverlay").hidden = true; ouvrirSiri(); };
+
   // ---------- verrouillage des mois passés ----------
   const verrouOn = () => { try { return localStorage.getItem("verrou") !== "off"; } catch (e) { return true; } };
   const verrouille = (r) => !!r && verrouOn() && r.date < todayStr().slice(0, 7) + "-01";
@@ -1763,6 +1809,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         allRows = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(r => typeof r.eleve === "string" && isDate(r.date));
         rows = allRows.filter(inMode); modeRows = rows; rows = filtreAcc(rows); drawAccTabs();
         render();
+        if (siriAttente) { siriAttente = false; ouvrirSiri(); }
       }, (err) => {
         loaded = true;
         if (/permission/i.test((err && (err.code + " " + err.message)) || "")) {

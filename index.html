@@ -718,6 +718,13 @@ h1 { font-size: 30px !important }
 .dv-lieu .fichebtn { margin-left: 6px; vertical-align: middle }
 .lline .fichebtn { margin-left: auto; margin-right: 6px }
 #centreBody textarea, #centreBody input { width: 100%; box-sizing: border-box }
+/* Raccourci Siri */
+#siriBody { display: grid; gap: 10px; margin: 8px 0 4px }
+.siriline { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; cursor: pointer }
+.siriline .siriwhen { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: none }
+.siriline .fname { font-size: 18px }
+.siriline .flieu { font-size: 14px; color: var(--muted) }
+.sirilien { display: block; padding: 8px 10px; border-radius: 10px; background: var(--line); font-size: 13px; overflow-wrap: anywhere; user-select: all; margin: 6px 0 }
 </style>
 
 </head>
@@ -778,7 +785,7 @@ h1 { font-size: 30px !important }
   <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 17 déc. · fiche centre d'examen</p>
+  <p class="version">Version du 18 déc. · raccourci Siri</p>
 </div>
 </div>
 
@@ -831,6 +838,11 @@ h1 { font-size: 30px !important }
       <label class="saison-opt"><input type="checkbox" id="verrouChk"> 🔒 Verrouiller les examens des mois terminés</label>
       <p class="hint">Les examens des mois passés ne peuvent plus être modifiés, déplacés ou supprimés par erreur. Les paiements et le résultat restent modifiables. Un bouton « Déverrouiller » permet de corriger si besoin.</p>
     </div>
+    <div class="field"><span>🗣️ Raccourci Siri</span>
+      <p class="hint">Pour dire « Dis Siri, prochains examens » : dans l'app <b>Raccourcis</b>, touchez <b>＋</b>, ajoutez l'action <b>Ouvrir les URL</b>, collez le lien ci-dessous, puis nommez le raccourci « Prochains examens ». L'appli s'ouvre et lit les 3 prochains examens.</p>
+      <code id="siriLien" class="sirilien"></code>
+      <div class="row-btns"><button type="button" class="btn" id="siriCopier">📋 Copier le lien</button><button type="button" class="btn" id="siriTester">▶️ Essayer</button></div>
+    </div>
     <div class="field"><span>Sauvegardes</span>
       <p class="hint">Une copie de tous les examens est faite automatiquement chaque dimanche (les 12 dernières sont gardées). Vous pouvez aussi en faire une maintenant.</p>
       <button type="button" class="btn" id="saveNowBtn">💾 Sauvegarder maintenant</button>
@@ -868,6 +880,13 @@ h1 { font-size: 30px !important }
     <div class="dv-prog" id="dayProg"></div>
     <div id="dayList"></div>
     <button type="button" class="dv-share" id="dayShare">📤 Envoyer le planning du jour</button>
+  </div>
+</div>
+<div class="overlay" id="siriOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="siriTitle">
+    <h2 id="siriTitle" class="fichetitle">🗣️ Prochains examens</h2>
+    <div id="siriBody"></div>
+    <div class="row-btns"><button type="button" class="btn main" id="siriLire">🔊 Écouter</button><button type="button" class="btn" id="siriClose">Fermer</button></div>
   </div>
 </div>
 <div class="overlay" id="centreOverlay" hidden>
