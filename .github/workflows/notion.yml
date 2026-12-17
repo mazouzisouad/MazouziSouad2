@@ -1,0 +1,31 @@
+name: Copie des examens vers Notion
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'   # toutes les 15 minutes (GitHub peut prendre un peu de retard)
+  workflow_dispatch:          # bouton « Run workflow » pour copier tout de suite
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notion
+  cancel-in-progress: false
+
+jobs:
+  notion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/elegant-cray-vh5fgk
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/notion.mjs
+        env:
+          ROBOT_EMAIL: ${{ secrets.ROBOT_EMAIL }}
+          ROBOT_PASSWORD: ${{ secrets.ROBOT_PASSWORD }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
