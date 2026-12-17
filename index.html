@@ -695,11 +695,8 @@ h1 { font-size: 30px !important }
 /* Élève planifié = nom en gras ; élève à définir = écriture fine en italique */
 .name:not(.tbd), .mname:not(.tbd), .dv-name:not(.tbd), .fline .fname:not(.tbd) { font-weight: 800 !important }
 .name.tbd, .mname.tbd, .dv-name.tbd, .fline .fname.tbd { font-weight: 400 !important; font-style: italic }
-/* Élèves planifiés : plus grands et plus gras */
-.name:not(.tbd) { font-size: 20px !important; font-weight: 900 !important }
-.mname:not(.tbd) { font-size: 17px !important; font-weight: 900 !important }
-.dv-name:not(.tbd) { font-size: 18px !important; font-weight: 900 !important }
-.fline .fname:not(.tbd) { font-size: 15px !important; font-weight: 900 !important }
+/* Élèves planifiés : plus gras (taille inchangée) */
+.name:not(.tbd), .mname:not(.tbd), .dv-name:not(.tbd), .fline .fname:not(.tbd) { font-weight: 900 !important }
 </style>
 
 </head>
@@ -760,7 +757,7 @@ h1 { font-size: 30px !important }
   <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 17 déc. · noms des élèves en grand et en gras</p>
+  <p class="version">Version du 17 déc. · noms des élèves en gras</p>
 </div>
 </div>
 
