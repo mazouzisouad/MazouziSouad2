@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Examens">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700;800;900&display=swap">
 <style>
 /* Layout : une colonne de cartes ; gros bouton « + » qui ouvre une feuille d'ajout avec des choix à toucher */
 :root {
@@ -695,6 +695,11 @@ h1 { font-size: 30px !important }
 /* Élève planifié = nom en gras ; élève à définir = écriture fine en italique */
 .name:not(.tbd), .mname:not(.tbd), .dv-name:not(.tbd), .fline .fname:not(.tbd) { font-weight: 800 !important }
 .name.tbd, .mname.tbd, .dv-name.tbd, .fline .fname.tbd { font-weight: 400 !important; font-style: italic }
+/* Élèves planifiés : plus grands et plus gras */
+.name:not(.tbd) { font-size: 20px !important; font-weight: 900 !important }
+.mname:not(.tbd) { font-size: 17px !important; font-weight: 900 !important }
+.dv-name:not(.tbd) { font-size: 18px !important; font-weight: 900 !important }
+.fline .fname:not(.tbd) { font-size: 15px !important; font-weight: 900 !important }
 </style>
 
 </head>
@@ -755,7 +760,7 @@ h1 { font-size: 30px !important }
   <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 17 déc. · noms des élèves en gras</p>
+  <p class="version">Version du 17 déc. · noms des élèves en grand et en gras</p>
 </div>
 </div>
 
