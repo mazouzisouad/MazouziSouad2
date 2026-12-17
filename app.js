@@ -218,7 +218,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       const nm = el("button", "dv-name" + (noName(r) ? " tbd" : ""), nameOf(r)); nm.type = "button";
       nm.title = "Modifier"; if (canWrite) nm.onclick = () => openSheet(r);
       const acc = el("div", "dv-acc");
-      if (r.accompagnateur) acc.append(avatar(r.accompagnateur), r.accompagnateur); else acc.append("Accompagnateur à définir");
+      if (r.accompagnateur) { const ab = el("button", "acclink"); ab.type = "button"; ab.append(avatar(r.accompagnateur), r.accompagnateur); ab.onclick = () => ouvrirFiche(r.accompagnateur); acc.append(ab); } else acc.append("Accompagnateur à définir");
       if (absence(r.accompagnateur, r.date)) acc.append(el("span", "pill absp", "🙅 absent(e)"));
       const hd = el("div", "dv-head"); hd.append(nm, acc); c.append(hd);
       if (r.commentaire) c.append(el("div", "dv-com", "💬 " + r.commentaire));
@@ -273,6 +273,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     list.replaceChildren();
     drawGoal(today); drawDayEntry(today);
     if (!$("dayView").hidden) drawDay();
+    if (!$("ficheOverlay").hidden) drawFiche();
     if (norm($("search").value)) { $("goal").hidden = true; $("dayEntry").hidden = true; renderSearch(list, today); return; }
     if (view === "month") { renderMonths(list, today); return; }
     if (view === "acc") { renderAccs(list, today, false); return; }
@@ -808,6 +809,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       else title.append(el("span", "tbd", parLieu ? "📍 Lieu à définir" : "👤 À définir"));
       const stats = el("div", "month-stats");
       if (!parLieu && name) stats.append(el("span", "pill nextp", items.length + " au total"));
+      if (!parLieu && name) { const fb = el("button", "pill fichebtn", "👤 Fiche"); fb.type = "button"; fb.onclick = (e) => { e.preventDefault(); e.stopPropagation(); ouvrirFiche(name); }; stats.append(fb); }
       stats.append(el("span", "pill", next.length ? next.length + " à venir" : "Aucun à venir"));
       const at = parLieu ? attente(items) : null; if (at) stats.append(el("span", "pill nextp", "⏳ " + jours(at.moy) + " d'attente en moyenne"));
       const tx = parLieu ? taux(items) : null; if (tx) stats.append(el("span", "pill " + (tx.pct >= 60 ? "res-ok" : tx.pct >= 40 ? "tbdp" : "res-ko"), "🎯 " + tx.pct + " % de réussite (" + tx.ok + "/" + tx.n + ")"));
@@ -847,7 +849,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       nr.append(el("span", "count" + (n === 0 ? " today" : n <= 3 ? " hot" : ""), n === 0 ? "Aujourd'hui !" : n === 1 ? "Demain" : "J-" + n));
     }
     const tags = el("div", "tags");
-    if (r.accompagnateur) { const t = el("span"); t.append(avatar(r.accompagnateur), r.accompagnateur); tags.append(t); } else tags.append(el("span", "tbd", "👤 Accompagnateur à définir"));
+    if (r.accompagnateur) { const t = el("button", "acclink"); t.type = "button"; t.title = "Voir la fiche de " + r.accompagnateur; t.append(avatar(r.accompagnateur), r.accompagnateur); t.onclick = (e) => { e.stopPropagation(); ouvrirFiche(r.accompagnateur); }; tags.append(t); } else tags.append(el("span", "tbd", "👤 Accompagnateur à définir"));
     if (r.lieu) tags.append(el("span", null, "📍 " + r.lieu));
     who.append(nr, tags);
     top.append(day, who);
@@ -879,7 +881,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       res.append(b);
     });
     c.append(el("div", "pays-title res-title", "Résultat"), res);
-    if (canWrite) {
+    if (canWrite && verrouille(r)) c.append(el("div", "lockline", "🔒 Mois terminé : paiements et résultat modifiables, le reste est verrouillé"));
+    if (canWrite && !verrouille(r)) {
       const mv = el("button", "movebtn", "⇄ Déplacer / échanger la date"); mv.type = "button";
       mv.onclick = (e) => { e.stopPropagation(); openMove(r); };
       c.append(mv);
@@ -1147,6 +1150,89 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   $("movePlus").onclick = () => { $("moveDate").value = shiftDate($("moveDate").value || moveRow.date, 1); };
   $("moveBtn").onclick = () => { if (sheetRow) openMove(sheetRow); };
 
+  // ---------- fiche accompagnateur ----------
+  let ficheNom = null;
+  function ouvrirFiche(nom) { ficheNom = nom; drawFiche(); $("ficheOverlay").hidden = false; $("ficheOverlay").querySelector(".sheet").scrollTop = 0; }
+  function fermerFiche() { $("ficheOverlay").hidden = true; ficheNom = null; }
+  function ligneFiche(r) {
+    const d = parse(r.date);
+    const line = el("div", "fline");
+    line.append(el("span", "fdate", DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "")),
+      el("span", "fname" + (noName(r) ? " tbd" : ""), nameOf(r)), el("span", "flieu", r.lieu ? "📍 " + r.lieu : ""));
+    if (canWrite) { line.tabIndex = 0; line.onclick = () => { fermerFiche(); openSheet(r); }; }
+    return line;
+  }
+  function texteFiche(nom, next) {
+    const lignes = ["📋 Planning de " + nom + (mode === "B" ? " (dates B)" : "") + " :"];
+    next.forEach(r => { const d = parse(r.date); lignes.push("• " + DAYS_FULL[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()] + " — " + (r.lieu || "lieu à définir") + " — " + nameOf(r)); });
+    if (!next.length) lignes.push("Aucun examen à venir.");
+    return lignes.join("\n");
+  }
+  function drawFiche() {
+    const nom = ficheNom; if (!nom) return;
+    const box = $("ficheBody"); box.replaceChildren();
+    const today = todayStr(), mois = today.slice(0, 7);
+    const items = modeRows.filter(r => r.accompagnateur === nom);
+    const next = items.filter(r => r.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+    const past = items.filter(r => r.date < today).sort((a, b) => b.date.localeCompare(a.date));
+    const t = $("ficheTitle"); t.replaceChildren(avatar(nom), " " + nom);
+    const stats = el("div", "month-stats");
+    stats.append(el("span", "pill nextp", items.length + " au total"), el("span", "pill", next.length + " à venir"), el("span", "pill", items.filter(r => r.date.slice(0, 7) === mois).length + " ce mois-ci"), el("span", "pill", past.length + " passé" + (past.length > 1 ? "s" : "")));
+    box.append(stats);
+    // centres habituels
+    const cpt = {}; items.forEach(r => { if (r.lieu) cpt[r.lieu] = (cpt[r.lieu] || 0) + 1; });
+    const centres = Object.entries(cpt).sort((a, b) => b[1] - a[1]);
+    const fc = el("div", "field"); fc.append(el("span", null, "Centres habituels"));
+    const cc = el("div", "fcentres");
+    if (!centres.length) cc.append(el("p", "hint", "Pas encore de centre."));
+    centres.forEach(([l, n]) => cc.append(el("span", "pill", "📍 " + l + " · " + n)));
+    fc.append(cc); box.append(fc);
+    // absences
+    const abs = INDISPOS.filter(a => a.acc === nom && a.au >= today);
+    const fa = el("div", "field"); fa.append(el("span", null, "Absences"));
+    if (!abs.length) fa.append(el("p", "hint", "Aucune absence prévue."));
+    abs.forEach(a => fa.append(el("div", "fabs", "🙅 " + (a.du === a.au ? dateTxtA(a.du) : dateTxtA(a.du) + " → " + dateTxtA(a.au)) + (a.motif ? " · " + a.motif : ""))));
+    box.append(fa);
+    // à venir
+    const fn = el("div", "field"); fn.append(el("span", null, "Examens à venir (" + next.length + ")"));
+    if (!next.length) fn.append(el("p", "hint", "Aucun examen à venir."));
+    next.forEach(r => fn.append(ligneFiche(r)));
+    box.append(fn);
+    // passés
+    const fp = el("div", "field"); fp.append(el("span", null, "Derniers examens passés"));
+    if (!past.length) fp.append(el("p", "hint", "Aucun examen passé."));
+    past.slice(0, 10).forEach(r => fp.append(ligneFiche(r)));
+    if (past.length > 10) fp.append(el("p", "hint", "… et " + (past.length - 10) + " autres plus anciens."));
+    box.append(fp);
+    $("ficheShare").onclick = async () => {
+      const txt = texteFiche(nom, next);
+      if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+      try { await navigator.clipboard.writeText(txt); toast("Planning copié : collez-le dans WhatsApp ✓"); }
+      catch (e) { $("shareText").value = txt; $("shareOverlay").hidden = false; $("shareText").select(); }
+    };
+  }
+  $("ficheClose").onclick = fermerFiche;
+  $("ficheOverlay").addEventListener("click", (e) => { if (e.target === $("ficheOverlay")) fermerFiche(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("ficheOverlay").hidden) fermerFiche(); });
+
+  // ---------- verrouillage des mois passés ----------
+  const verrouOn = () => { try { return localStorage.getItem("verrou") !== "off"; } catch (e) { return true; } };
+  const verrouille = (r) => !!r && verrouOn() && r.date < todayStr().slice(0, 7) + "-01";
+  let sheetLocked = false;
+  function setSheetLock(on) {
+    sheetLocked = on;
+    $("sheet").classList.toggle("locked", on);
+    $("lockBar").hidden = !on;
+    ["eleve", "date", "commentaire", "montW", "montB", "montS"].forEach(id => { $(id).readOnly = on; });
+    $("saveBtn").hidden = on;
+    if (sheetRow) { $("delBtn").hidden = on; $("moveBtn").hidden = on; }
+  }
+  $("unlockBtn").onclick = () => { setSheetLock(false); toast("Déverrouillé pour cette modification 🔓"); };
+  $("verrouChk").addEventListener("change", (e) => {
+    try { localStorage.setItem("verrou", e.target.checked ? "on" : "off"); } catch (err) {}
+    render();
+  });
+
   // ---------- absences des accompagnateurs ----------
   let INDISPOS = [], absArmed = false, absDelArmed = "";
   function absence(acc, date) {
@@ -1327,6 +1413,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     places = 1; $("placesField").hidden = !!r; $("placesN").textContent = "1";
     $("addSameBtn").hidden = !r; $("moveBtn").hidden = !r; sheetRow = r || null;
     drawChips();
+    setSheetLock(verrouille(r));
     $("overlay").hidden = false;
     majDoublon();
     if (r && incomplet(r) && noName(r)) setTimeout(() => $("eleve").focus(), 50);
@@ -1388,7 +1475,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     else $("installOverlay").hidden = false;
   };
   $("installClose").onclick = () => { $("installOverlay").hidden = true; };
-  $("listesBtn").onclick = () => { listeArmed = ""; absDelArmed = ""; drawListes(); drawAbsences(); majSaisonBox(); restoreArmed = ""; chargerSauvegardes(); $("listesOverlay").hidden = false; };
+  $("listesBtn").onclick = () => { listeArmed = ""; absDelArmed = ""; drawListes(); drawAbsences(); majSaisonBox(); $("verrouChk").checked = verrouOn(); restoreArmed = ""; chargerSauvegardes(); $("listesOverlay").hidden = false; };
   $("saveNowBtn").onclick = async () => { $("saveNowBtn").disabled = true; await sauvegarder("manuelle"); $("saveNowBtn").disabled = false; chargerSauvegardes(); };
   $("listesClose").onclick = () => { $("listesOverlay").hidden = true; };
   $("date").addEventListener("change", () => drawChips());
@@ -1406,6 +1493,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   }
 
   $("delBtn").onclick = async () => {
+    if (sheetLocked) return;
     if (!delArmed) { delArmed = true; $("delBtn").classList.add("sure"); $("delBtn").textContent = "Oui, supprimer"; return; }
     const id = editingId; closeSheet();
     try { await col.doc(id).delete(); toast(mode === "B" ? "Date B supprimée" : "Examen supprimé"); } catch (e) { toast("La suppression a échoué"); }
@@ -1414,6 +1502,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   $("sheet").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!col) { $("formMsg").textContent = "Connectez-vous d'abord."; return; }
+    if (sheetLocked) return;
     const data = { eleve: $("eleve").value.trim(), accompagnateur: selAcc, lieu: selLieu, date: $("date").value, commentaire: $("commentaire").value.trim() };
     for (const k of ["W", "B", "S"]) {
       const raw = $("mont" + k).value.trim().replace(",", ".");

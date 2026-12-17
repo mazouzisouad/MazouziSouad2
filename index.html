@@ -674,6 +674,24 @@ h1 { font-size: 30px !important }
 .rankbar i.wait { background: #8a6d4b }
 @media (prefers-color-scheme: dark) { .rankbar i.wait { background: #c9a77c } }
 .attente .rankpct { white-space: nowrap }
+
+/* fiche accompagnateur */
+.acclink { display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px }
+.fichebtn { cursor: pointer; border: 1px solid var(--fg); background: transparent; color: var(--fg); font: inherit; font-size: 12.5px; font-weight: 700 }
+.fichetitle { display: flex; align-items: center; gap: 8px }
+.fichetitle .avatar { width: 32px; height: 32px; font-size: 15px }
+#ficheBody { display: grid; gap: 12px }
+.fcentres { display: flex; flex-wrap: wrap; gap: 6px }
+.fabs { font-size: 14px }
+.fline { display: grid; grid-template-columns: minmax(92px, max-content) 1fr auto; gap: 8px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--line); font-size: 14px; cursor: pointer }
+.fline .fdate { font-weight: 800; white-space: nowrap } .fline .fname { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.fline .fname.tbd { color: var(--unpaid); font-style: italic } .fline .flieu { color: var(--muted); font-size: 12.5px; white-space: nowrap }
+/* verrou des mois passés */
+.lockbar { display: grid; gap: 8px; background: #f4ede2; border: 1.5px solid #d9c9b0; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; color: #5c4a33 }
+.lockbar .btn { justify-self: start }
+#sheet.locked .chips, #sheet.locked .monts, #sheet.locked input:not(#voiceText) { opacity: .6; pointer-events: none }
+.lockline { font-size: 12px; color: var(--muted) }
+@media (prefers-color-scheme: dark) { .lockbar { background: #3a3128; border-color: #6a5a44; color: #e9dcc6 } }
 </style>
 
 </head>
@@ -734,7 +752,7 @@ h1 { font-size: 30px !important }
   <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 16 déc. · délai d'attente par centre</p>
+  <p class="version">Version du 16 déc. · fiche accompagnateur + verrou</p>
 </div>
 </div>
 
@@ -742,6 +760,7 @@ h1 { font-size: 30px !important }
 <div class="overlay" id="overlay" hidden>
   <form class="sheet" id="sheet" autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <h2 id="sheetTitle">Nouvel examen</h2>
+    <div class="lockbar" id="lockBar" hidden><span>🔒 Examen d'un mois terminé : il est verrouillé pour éviter les erreurs. Les paiements et le résultat se changent directement sur la carte.</span><button type="button" class="btn" id="unlockBtn">🔓 Déverrouiller</button></div>
     <div class="voicebox" id="voiceBox">
       <div class="voicerow"><button type="button" class="btn" id="voiceBtn">🎙️ Dicter</button><input id="voiceText" placeholder="Ex. : Karim Benali le 12 à Bobigny avec Manel" autocomplete="off"><button type="button" class="btn" id="voiceFill">Remplir</button></div>
       <p class="hint" id="voiceMsg" role="status"></p>
@@ -782,6 +801,10 @@ h1 { font-size: 30px !important }
     <div class="field"><span>Décoration</span>
       <label class="saison-opt"><input type="checkbox" id="saisonChk"> Décoration de saison (<span id="saisonNom"></span>)</label>
     </div>
+    <div class="field"><span>Sécurité</span>
+      <label class="saison-opt"><input type="checkbox" id="verrouChk"> 🔒 Verrouiller les examens des mois terminés</label>
+      <p class="hint">Les examens des mois passés ne peuvent plus être modifiés, déplacés ou supprimés par erreur. Les paiements et le résultat restent modifiables. Un bouton « Déverrouiller » permet de corriger si besoin.</p>
+    </div>
     <div class="field"><span>Sauvegardes</span>
       <p class="hint">Une copie de tous les examens est faite automatiquement chaque dimanche (les 12 dernières sont gardées). Vous pouvez aussi en faire une maintenant.</p>
       <button type="button" class="btn" id="saveNowBtn">💾 Sauvegarder maintenant</button>
@@ -819,6 +842,13 @@ h1 { font-size: 30px !important }
     <div class="dv-prog" id="dayProg"></div>
     <div id="dayList"></div>
     <button type="button" class="dv-share" id="dayShare">📤 Envoyer le planning du jour</button>
+  </div>
+</div>
+<div class="overlay" id="ficheOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ficheTitle">
+    <h2 id="ficheTitle" class="fichetitle"></h2>
+    <div id="ficheBody"></div>
+    <div class="row-btns"><button type="button" class="btn main" id="ficheShare">📤 Envoyer son planning</button><button type="button" class="btn" id="ficheClose">Fermer</button></div>
   </div>
 </div>
 <div class="overlay" id="pdfOverlay" hidden>
