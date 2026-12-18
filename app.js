@@ -1809,7 +1809,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     $("saveBtn").textContent = r ? "Enregistrer" : "Ajouter";
     $("delBtn").hidden = !r; $("delBtn").classList.remove("sure"); $("delBtn").textContent = "Supprimer";
     $("formMsg").textContent = "";
-    $("voiceBox").hidden = !!r; $("voiceText").value = ""; $("voiceMsg").textContent = "";
+    $("voiceBox").hidden = !!r; $("voiceText").value = ""; $("voiceMsg").textContent = ""; $("wizBtn").hidden = !!r;
     places = 1; $("placesField").hidden = !!r; $("placesN").textContent = "1";
     $("addSameBtn").hidden = !r; $("moveBtn").hidden = !r; sheetRow = r || null;
     drawChips();
@@ -1833,7 +1833,115 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   $("placesPlus").onclick = () => { places = Math.min(10, places + 1); $("placesN").textContent = String(places); };
   function closeSheet() { $("overlay").hidden = true; editingId = null; }
 
-  $("fab").onclick = () => openSheet(null);
+  // ---------- assistant pas à pas (nouvel examen, une question à la fois) ----------
+  let wiz = null;
+  const WIZ_ETAPES = ["eleve", "date", "lieu", "acc", "recap"];
+  function wizPref() { try { return localStorage.getItem("examens_wiz") === "1"; } catch (_) { return false; } }
+  function ouvrirWiz() {
+    duoSeul("wizOverlay");
+    wiz = { etape: 0, eleve: "", date: "", lieu: "", acc: "" };
+    drawWiz(); $("wizOverlay").hidden = false;
+  }
+  function fermerWiz() { $("wizOverlay").hidden = true; wiz = null; }
+  function wizAller(i) { wiz.etape = i; drawWiz(); }
+  function wizSuivant() {
+    // dès qu'on a tout, on saute au récapitulatif
+    let i = wiz.etape + 1;
+    if (wiz.retour) { wiz.retour = false; i = 4; }
+    wizAller(i);
+  }
+  function grosBtn(txt, sous, actif, onclick, cls) {
+    const b = el("button", "wizbtn" + (actif ? " on" : "") + (cls ? " " + cls : "")); b.type = "button";
+    b.append(el("b", null, txt)); if (sous) b.append(el("small", null, sous));
+    b.onclick = onclick; return b;
+  }
+  function dateLongue(iso) { const d = parse(iso); return DAYS_FULL[d.getDay()] + " " + d.getDate() + " " + MONTHS_FULL[d.getMonth()].toLowerCase(); }
+  function drawWiz() {
+    const box = $("wizBody"); box.replaceChildren();
+    const k = WIZ_ETAPES[wiz.etape], mot = mode === "B" ? "date B" : "examen";
+    $("wizTitle").textContent = mode === "B" ? "Nouvelle date B" : "Nouvel examen";
+    const pas = el("div", "wizpas");
+    WIZ_ETAPES.forEach((_, i) => pas.append(el("span", i < wiz.etape ? "fait" : i === wiz.etape ? "ici" : "")));
+    pas.append(el("small", null, k === "recap" ? "Vérification" : "Étape " + (wiz.etape + 1) + " sur 4"));
+    box.append(pas);
+    const q = (t) => box.append(el("h3", "wizq", t));
+    const bas = el("div", "wizbas");
+    const retour = el("button", "btn", wiz.etape ? "‹ Retour" : "Annuler"); retour.type = "button";
+    retour.onclick = () => wiz.etape ? wizAller(wiz.etape - 1) : fermerWiz();
+    if (k === "eleve") {
+      q("Quel élève ?");
+      const inp = el("input", "wizinp"); inp.maxLength = 80; inp.placeholder = "Prénom et nom"; inp.value = wiz.eleve; inp.autocapitalize = "words";
+      inp.setAttribute("aria-label", "Prénom et nom de l'élève");
+      const ok = el("button", "btn main", "Suivant ›"); ok.type = "button";
+      const go = () => { wiz.eleve = inp.value.trim().slice(0, 80); wizSuivant(); };
+      ok.onclick = go; inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+      box.append(inp, grosBtn("Je le mettrai plus tard", "La place restera « Élève à définir »", false, () => { wiz.eleve = ""; wizSuivant(); }, "doux"));
+      bas.append(retour, ok); box.append(bas);
+      setTimeout(() => inp.focus(), 60); return;
+    }
+    if (k === "date") {
+      q("Quel jour ?");
+      // les prochains jours où il y a déjà des examens, avec le centre
+      const today = todayStr(), jours = new Map();
+      modeRows.filter(r => r.date >= today).forEach(r => { const j = jours.get(r.date) || { n: 0, libres: 0, lieux: new Set() }; j.n++; if (noName(r)) j.libres++; if (r.lieu) j.lieux.add(r.lieu); jours.set(r.date, j); });
+      const liste = [...jours.keys()].sort().slice(0, 6);
+      const grille = el("div", "wizgrille");
+      liste.forEach(dt => { const j = jours.get(dt); grille.append(grosBtn(dateLongue(dt), [...j.lieux].join(", ") + (j.libres ? " · " + j.libres + " place" + (j.libres > 1 ? "s" : "") + " libre" + (j.libres > 1 ? "s" : "") : ""), wiz.date === dt, () => { wiz.date = dt; if (j.lieux.size === 1 && !wiz.lieu) wiz.lieu = [...j.lieux][0]; wizSuivant(); })); });
+      if (liste.length) box.append(grille);
+      const autre = el("label", "wizautre"); autre.append(el("span", null, liste.length ? "Une autre date :" : "Choisissez la date :"));
+      const inp = el("input"); inp.type = "date"; inp.value = wiz.date && !liste.includes(wiz.date) ? wiz.date : ""; inp.min = today;
+      inp.onchange = () => { if (inp.value) { wiz.date = inp.value; wizSuivant(); } };
+      autre.append(inp); box.append(autre);
+      bas.append(retour); box.append(bas); return;
+    }
+    if (k === "lieu") {
+      q("Quel centre d'examen ?");
+      const grille = el("div", "wizgrille");
+      LIEUX.forEach(l => grille.append(grosBtn("📍 " + l, "", wiz.lieu === l, () => { wiz.lieu = l; wizSuivant(); })));
+      box.append(grille); bas.append(retour); box.append(bas); return;
+    }
+    if (k === "acc") {
+      q("Quel accompagnateur ?");
+      const grille = el("div", "wizgrille");
+      accsSorted().forEach(a => { const abs = wiz.date && absence(a, wiz.date); grille.append(grosBtn(a + (abs ? " 🙅" : ""), abs ? "Absent(e) ce jour-là" : "", wiz.acc === a, () => { wiz.acc = a; wizSuivant(); }, abs ? "absent" : "")); });
+      box.append(grille, grosBtn("Je le mettrai plus tard", "Accompagnateur à définir", false, () => { wiz.acc = ""; wizSuivant(); }, "doux"));
+      bas.append(retour); box.append(bas); return;
+    }
+    // récapitulatif
+    q("C'est bon ?");
+    const ligne = (ic, lbl, val, i, vide) => { const b = el("button", "wizrecap" + (vide ? " vide" : "")); b.type = "button";
+      b.append(el("span", "ic", ic), el("span", "t", null), el("span", "mod", "Modifier"));
+      b.querySelector(".t").append(el("small", null, lbl), el("b", null, val));
+      b.onclick = () => { wiz.retour = true; wizAller(i); }; return b; };
+    box.append(ligne("👤", "Élève", wiz.eleve || "Élève à définir", 0, !wiz.eleve),
+      ligne("📅", "Date", wiz.date ? dateLongue(wiz.date) : "Pas encore choisie", 1, !wiz.date),
+      ligne("📍", "Centre", wiz.lieu || "Pas encore choisi", 2, !wiz.lieu),
+      ligne("🚗", "Accompagnateur", wiz.acc || "À définir", 3, !wiz.acc));
+    const libre = wiz.eleve ? modeRows.find(r => noName(r) && r.date === wiz.date && (r.lieu || "") === wiz.lieu) : null;
+    if (libre) box.append(el("p", "wizinfo", "✓ " + wiz.eleve + " prendra la place libre du " + dateLongue(wiz.date).toLowerCase() + " à " + wiz.lieu + "."));
+    const dbl = wiz.eleve ? doublons(null, wiz.eleve, "") : [];
+    if (dbl.length) box.append(el("p", "duphint", "⚠️ " + wiz.eleve + " a déjà un examen prévu le " + dbl.map(x => dateLongue(x.date).toLowerCase()).join(", ") + "."));
+    const ok = el("button", "btn main", mode === "B" ? "✓ Ajouter la date B" : "✓ Ajouter l'examen"); ok.type = "button";
+    ok.disabled = !wiz.date || !wiz.lieu;
+    ok.onclick = () => {
+      const w = wiz; fermerWiz();
+      if (libre) {             // on remplit la place libre existante (on garde son accompagnateur si on n'en a pas choisi)
+        openSheet(libre);
+        $("eleve").value = w.eleve; if (w.acc) selAcc = w.acc;
+      } else {
+        openSheet(null);
+        $("eleve").value = w.eleve; $("date").value = w.date; selLieu = w.lieu; selAcc = w.acc;
+      }
+      drawChips(); majDoublon();
+      $("sheet").requestSubmit();
+    };
+    bas.append(retour, ok); box.append(bas);
+  }
+  $("wizBtn").onclick = () => { closeSheet(); ouvrirWiz(); };
+  $("wizClose").onclick = fermerWiz;
+  $("wizOverlay").addEventListener("click", (e) => { if (e.target === $("wizOverlay")) fermerWiz(); });
+  $("wizChk").onchange = () => { try { localStorage.setItem("examens_wiz", $("wizChk").checked ? "1" : "0"); } catch (_) {} toast($("wizChk").checked ? "Le bouton ＋ ouvrira l'assistant ✓" : "Le bouton ＋ ouvrira la fiche complète ✓"); };
+  $("fab").onclick = () => wizPref() ? ouvrirWiz() : openSheet(null);
   $("cancelBtn").onclick = closeSheet;
   $("overlay").addEventListener("click", (e) => { if (e.target === $("overlay")) closeSheet(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("overlay").hidden) closeSheet(); });
@@ -1875,7 +1983,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     else $("installOverlay").hidden = false;
   };
   $("installClose").onclick = () => { $("installOverlay").hidden = true; };
-  $("listesBtn").onclick = () => { listeArmed = ""; absDelArmed = ""; drawListes(); drawAbsences(); drawMoniteurs(); connDelArmed = ""; drawConnexions(); majSaisonBox(); $("verrouChk").checked = verrouOn(); restoreArmed = ""; chargerSauvegardes(); $("listesOverlay").hidden = false; };
+  $("listesBtn").onclick = () => { listeArmed = ""; absDelArmed = ""; drawListes(); drawAbsences(); drawMoniteurs(); $("wizChk").checked = wizPref(); connDelArmed = ""; drawConnexions(); majSaisonBox(); $("verrouChk").checked = verrouOn(); restoreArmed = ""; chargerSauvegardes(); $("listesOverlay").hidden = false; };
   $("saveNowBtn").onclick = async () => { $("saveNowBtn").disabled = true; await sauvegarder("manuelle"); $("saveNowBtn").disabled = false; chargerSauvegardes(); };
   $("listesClose").onclick = () => { $("listesOverlay").hidden = true; };
   $("date").addEventListener("change", () => drawChips());

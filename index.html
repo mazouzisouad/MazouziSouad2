@@ -753,6 +753,38 @@ h1 { font-size: 30px !important }
 .lline.conn .lname { white-space: normal; line-height: 1.3; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 3px; flex: 1; min-width: 0 }
 .lline.conn small { color: var(--muted); font-weight: 500; font-size: 13px }
 .goal-warn { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); font-size: 14px; line-height: 1.35 }
+/* Assistant pas à pas */
+.wizlance { width: 100%; justify-content: center }
+.wizhead { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.wizpas { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px }
+.wizpas span { width: 28px; height: 6px; border-radius: 99px; background: var(--line) }
+.wizpas span.fait { background: var(--muted) }
+.wizpas span.ici { background: var(--fg) }
+.wizpas small { margin-left: 6px; color: var(--muted); font-size: 13px }
+.wizq { font-family: var(--f-display); font-weight: 400; font-size: 28px; margin: 10px 0 6px; line-height: 1.15 }
+.wizinp { width: 100%; font-size: 20px; padding: 14px 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--bg); color: var(--fg); font-weight: 700 }
+.wizgrille { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+@media (max-width: 380px) { .wizgrille { grid-template-columns: 1fr } }
+.wizbtn { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; min-height: 64px; padding: 12px 14px; border-radius: 16px; border: 2px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; cursor: pointer; width: 100% }
+.wizbtn b { font-size: 17px; line-height: 1.2 }
+.wizbtn small { font-size: 13px; color: var(--muted); font-weight: 600; line-height: 1.25 }
+.wizbtn.on { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg) }
+.wizbtn.doux { margin-top: 10px; background: transparent; border-style: dashed; min-height: 56px }
+.wizbtn.absent { opacity: .7 }
+.wizautre { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-weight: 700 }
+.wizautre input { font-size: 18px; padding: 12px; border-radius: 14px; border: 2px solid var(--line); background: var(--bg); color: var(--fg) }
+.wizrecap { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; margin-bottom: 8px; border-radius: 16px; border: 2px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; text-align: left; cursor: pointer }
+.wizrecap .ic { font-size: 22px }
+.wizrecap .t { display: flex; flex-direction: column; flex: 1; min-width: 0 }
+.wizrecap .t small { color: var(--muted); font-size: 13px; font-weight: 600 }
+.wizrecap .t b { font-size: 17px }
+.wizrecap.vide .t b { color: var(--muted); font-style: italic; font-weight: 600 }
+.wizrecap .mod { font-size: 13px; color: var(--muted); text-decoration: underline }
+.wizbas { display: flex; gap: 10px; margin-top: 16px }
+.wizbas .btn { min-height: 48px; flex: 1; justify-content: center; font-size: 16px }
+.wizbas .btn.main { flex: 2 }
+.wizbas .btn:disabled { opacity: .45 }
+.wizinfo { margin: 4px 0 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--paid) 14%, transparent); font-size: 14px; line-height: 1.35 }
 </style>
 
 </head>
@@ -830,7 +862,7 @@ h1 { font-size: 30px !important }
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
   <div class="duo-vide" aria-hidden="true"><div><div class="big">👈</div><p>Touchez un examen pour voir sa fiche ici.</p></div></div>
-  <p class="version">Version du 19 déc. · sans numéro de passage</p>
+  <p class="version">Version du 19 déc. · assistant pas à pas</p>
 </div>
 </div>
 
@@ -839,6 +871,7 @@ h1 { font-size: 30px !important }
   <form class="sheet" id="sheet" autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <h2 id="sheetTitle">Nouvel examen</h2>
     <div class="lockbar" id="lockBar" hidden><span>🔒 Examen d'un mois terminé : il est verrouillé pour éviter les erreurs. Les paiements et le résultat se changent directement sur la carte.</span><button type="button" class="btn" id="unlockBtn">🔓 Déverrouiller</button></div>
+    <button type="button" class="btn wizlance" id="wizBtn">🪄 Remplir pas à pas (une question à la fois)</button>
     <div class="voicebox" id="voiceBox">
       <div class="voicerow"><button type="button" class="btn" id="voiceBtn">🎙️ Dicter</button><input id="voiceText" placeholder="Ex. : Karim Benali le 12 à Bobigny avec Manel" autocomplete="off"><button type="button" class="btn" id="voiceFill">Remplir</button></div>
       <p class="hint" id="voiceMsg" role="status"></p>
@@ -866,6 +899,12 @@ h1 { font-size: 30px !important }
     </div>
   </form>
 </div>
+<div class="overlay" id="wizOverlay" hidden>
+  <div class="sheet wizsheet" role="dialog" aria-modal="true" aria-labelledby="wizTitle">
+    <div class="wizhead"><h2 id="wizTitle">Nouvel examen</h2><button type="button" class="btn" id="wizClose" aria-label="Fermer l'assistant">✕</button></div>
+    <div id="wizBody"></div>
+  </div>
+</div>
 <div class="overlay" id="listesOverlay" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="listesTitle">
     <h2 id="listesTitle">Réglages</h2>
@@ -883,6 +922,10 @@ h1 { font-size: 30px !important }
     <div class="field"><span>🔐 Connexions</span>
       <p class="hint">Les appareils qui se sont connectés à l'appli (vous et les moniteurs). Quand un nouvel appareil se connecte, vous recevez une notification sur votre téléphone. Si vous ne reconnaissez pas un appareil, changez tout de suite le mot de passe du compte (Firebase → Authentication).</p>
       <div id="listeConn" class="llist"></div>
+    </div>
+    <div class="field"><span>🪄 Assistant pas à pas</span>
+      <label class="saison-opt"><input type="checkbox" id="wizChk"> Le bouton ＋ ouvre l'assistant (une question à la fois)</label>
+      <p class="hint">Sinon, l'assistant reste disponible en haut de la fiche « Nouvel examen ».</p>
     </div>
     <div class="field"><span>Décoration</span>
       <label class="saison-opt"><input type="checkbox" id="saisonChk"> Décoration de saison (<span id="saisonNom"></span>)</label>
