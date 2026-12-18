@@ -1342,6 +1342,27 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   $("centreOverlay").addEventListener("click", (e) => { if (e.target === $("centreOverlay")) fermerCentre(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("centreOverlay").hidden) fermerCentre(); });
 
+  // ---------- liens directs (widget, Notion) : #exam=<id> ouvre la fiche, #nouveau[=AAAA-MM-JJ] ouvre un nouvel examen ----------
+  let lienAttente = /^#(exam=|nouveau)/.test(location.hash) ? location.hash : "";
+  function ouvrirLien(h) {
+    if (!canWrite) return false;
+    const m = h.match(/^#exam=([A-Za-z0-9_-]{1,64})$/), n = h.match(/^#nouveau(?:=(\d{4}-\d{2}-\d{2}))?$/);
+    if (!m && !n) return false;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    if (m) {
+      const r = allRows.find(x => x.id === m[1]);
+      if (!r) { toast("Cet examen n'existe plus"); return true; }
+      if (mode !== (r.type === "B" ? "B" : "exam") && $(r.type === "B" ? "modeB" : "modeExam")) $(r.type === "B" ? "modeB" : "modeExam").click();
+      openSheet(r);
+    } else {
+      if (mode === "B" && $("modeExam")) $("modeExam").click();
+      openSheet(null); if (n[1]) $("date").value = n[1];
+    }
+    setTimeout(() => { const e = $("eleve"); if (e && !e.value) { try { e.focus(); } catch (x) {} } }, 250);
+    return true;
+  }
+  window.addEventListener("hashchange", () => { if (loaded) ouvrirLien(location.hash); else lienAttente = location.hash; });
+
   // ---------- raccourci Siri : « Dis Siri, prochains examens » ----------
   const SIRI_URL = location.origin + location.pathname + "?siri=1";
   let siriAttente = /[?&]siri=1\b/.test(location.search);
@@ -1987,6 +2008,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         rows = allRows.filter(inMode); modeRows = rows; rows = filtreAcc(rows); drawAccTabs();
         render();
         if (siriAttente) { siriAttente = false; ouvrirSiri(); }
+        if (lienAttente) { const h = lienAttente; lienAttente = ""; ouvrirLien(h); }
         publierVueMoniteur();
       }, (err) => {
         loaded = true;
