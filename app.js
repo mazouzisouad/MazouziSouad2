@@ -1457,31 +1457,34 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (exams) moniExams = exams;
     const today = todayStr(), tout = moniExams.filter(x => x && isDate(x.d) && x.d >= today && typeof x.e === "string");
     const q = norm($("moniSearch").value || ""); $("moniSearchClear").hidden = !q;
-    const list = q ? tout.filter(x => norm(x.e).includes(q)) : tout;
+    const list = (q ? tout.filter(x => norm(x.e).includes(q)) : tout.slice()).sort((a, b) => a.d.localeCompare(b.d) || (!a.e.trim()) - (!b.e.trim()) || a.e.localeCompare(b.e));
     const libres = tout.filter(x => !x.e.trim()).length;
     $("moniSummary").textContent = tout.length ? tout.length + " examen" + (tout.length > 1 ? "s" : "") + " à venir" + (libres ? " · " + libres + " place" + (libres > 1 ? "s" : "") + " à remplir" : "") : "Aucun examen à venir.";
     const box = $("moniList"); box.replaceChildren();
     if (q && !list.length) { const e = el("div", "empty"); e.append(el("div", "big", "🔍"), el("p", null, "Aucun élève trouvé pour « " + $("moniSearch").value.trim() + " ».")); box.append(e); return; }
     if (!list.length) { const e = el("div", "empty"); e.append(el("div", "big", "📅"), el("p", null, "Aucun examen à venir pour l'instant.")); box.append(e); return; }
-    const mois = new Map(); list.forEach(x => { const k = x.d.slice(0, 7); if (!mois.has(k)) mois.set(k, []); mois.get(k).push(x); });
+    const jours = new Map(); list.forEach(x => { if (!jours.has(x.d)) jours.set(x.d, []); jours.get(x.d).push(x); });
     const bar = el("div", "dtools");
-    const ouvrir = (v) => { mois.forEach((_, k) => moniOpen.set(k, v)); drawVueMoniteur(); };
+    const ouvrir = (v) => { jours.forEach((_, k) => moniOpen.set(k, v)); drawVueMoniteur(); };
     const oa = el("button", "linkbtn", "Tout déplier"); oa.type = "button"; oa.onclick = () => ouvrir(true);
     const ca = el("button", "linkbtn", "Tout replier"); ca.type = "button"; ca.onclick = () => ouvrir(false);
     bar.append(oa, ca); box.append(bar);
-    const cur = today.slice(0, 7); let premier = true;
-    mois.forEach((items, k) => {
-      const [y, m] = k.split("-").map(Number), isCur = k === cur;
-      const det = el("details", "month fold" + (isCur ? " current" : ""));
+    let premier = true;
+    jours.forEach((items, k) => {
+      const d = parse(k), jour = DAYS[d.getDay()];
+      const det = el("details", "datebox cards");
       det.open = moniOpen.has(k) ? moniOpen.get(k) : (premier || !!q); premier = false;
       det.addEventListener("toggle", () => moniOpen.set(k, det.open));
-      const head = el("div", "month-head"), title = el("h2", null, MONTHS_FULL[m - 1] + " " + y);
-      if (isCur) title.append(el("span", "now", "Ce mois-ci"));
-      const stats = el("div", "month-stats"), lib = items.filter(x => !x.e.trim()).length;
-      stats.append(el("span", "pill", items.length + " examen" + (items.length > 1 ? "s" : "")));
-      if (lib) stats.append(el("span", "pill tbdp", lib + " place" + (lib > 1 ? "s" : "") + " à remplir"));
-      head.append(title, stats);
-      const sum = el("summary"); sum.append(head, el("span", "chev", "▾")); det.append(sum);
+      const sum = el("summary"), left = el("div", "dleft"), right = el("div", "dright");
+      left.append(el("b", null, jour.charAt(0).toUpperCase() + jour.slice(1) + " " + d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear()));
+      const lieux = [...new Set(items.map(x => x.l).filter(Boolean))];
+      if (lieux.length) left.append(el("span", "dinfo", "📍 " + lieux.join(", ")));
+      right.append(el("span", "dcount", items.length + " élève" + (items.length > 1 ? "s" : "")));
+      const n = daysUntil(k);
+      right.append(el("span", "pill nextp", n === 0 ? "Aujourd'hui" : n === 1 ? "Demain" : "J-" + n));
+      const lib = items.filter(x => !x.e.trim()).length;
+      if (lib) right.append(el("span", "pill tbdp", lib + " à remplir"));
+      sum.append(left, right, el("span", "chev", "▾")); det.append(sum);
       const wrapc = el("div", "dcards"); items.forEach(x => wrapc.append(moniCarte(x, today))); det.append(wrapc);
       box.append(det);
     });
