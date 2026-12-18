@@ -726,6 +726,7 @@ h1 { font-size: 30px !important }
 .siriline .flieu { font-size: 14px; color: var(--muted) }
 .sirilien { display: block; padding: 8px 10px; border-radius: 10px; background: var(--line); font-size: 13px; overflow-wrap: anywhere; user-select: all; margin: 6px 0 }
 /* Vue moniteur */
+#moniList .card { grid-template-areas: "top" !important; grid-template-columns: minmax(0, 1fr) !important; row-gap: 0 !important }
 .moni-list { display: grid; gap: 14px; margin-top: 14px }
 .moni-jour { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; display: grid; gap: 8px }
 .moni-date { margin: 0; font-size: 17px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px }
@@ -762,9 +763,16 @@ h1 { font-size: 30px !important }
 <div id="moniteur" hidden>
 <div class="wrap">
   <div class="topline"><span class="mail" id="moniMail"></span><span class="toplinks"><button type="button" class="linkbtn" id="moniLogout">Se déconnecter</button></span></div>
-  <h1>Examens à venir <span aria-hidden="true">🚗</span></h1>
+  <header><div>
+  <h1>Dates d'examen <span class="car" aria-hidden="true">🚗</span></h1>
   <p class="summary" id="moniSummary">Chargement…</p>
-  <div id="moniList" class="moni-list"></div>
+  <div class="searchbar">
+    <span aria-hidden="true">🔍</span>
+    <input id="moniSearch" type="search" placeholder="Chercher un élève…" autocomplete="off" aria-label="Chercher un élève">
+    <button type="button" id="moniSearchClear" class="clearbtn" aria-label="Effacer la recherche" hidden>×</button>
+  </div>
+  </div></header>
+  <div id="moniList" class="list"></div>
 </div>
 </div>
 
@@ -803,7 +811,7 @@ h1 { font-size: 30px !important }
   <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 18 déc. · accès moniteur</p>
+  <p class="version">Version du 18 déc. · accès moniteur (même design)</p>
 </div>
 </div>
 

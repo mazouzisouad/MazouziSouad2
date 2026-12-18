@@ -1437,26 +1437,57 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       $("moniteur").hidden = true; auth.signOut(); showLogin("Ce compte n'a pas accès aux dates d'examen.");
     });
   }
+  let moniExams = [];
+  const moniOpen = new Map();
+  function moniCarte(x, today) {
+    const r = { eleve: x.e, date: x.d, lieu: x.l };
+    const c = el("article", "card"), d = parse(x.d);
+    const top = el("div", "top"), day = el("div", "day");
+    day.append(el("div", "m", DAYS[d.getDay()]), el("div", "n", String(d.getDate())), el("div", "m", MONTHS[d.getMonth()]));
+    const who = el("div", "who"), nr = el("div", "name-row");
+    nr.append(el("span", "name" + (noName(r) ? " tbd" : ""), noName(r) ? "🟡 Place à remplir" : r.eleve));
+    const n = daysUntil(x.d);
+    nr.append(el("span", "count" + (n === 0 ? " today" : n <= 3 ? " hot" : ""), n === 0 ? "Aujourd'hui !" : n === 1 ? "Demain" : "J-" + n));
+    const tags = el("div", "tags");
+    tags.append(x.l ? el("span", null, "📍 " + x.l) : el("span", "tbd", "📍 Lieu à définir"));
+    who.append(nr, tags); top.append(day, who); c.append(top);
+    return c;
+  }
   function drawVueMoniteur(exams) {
-    const today = todayStr(), list = exams.filter(x => x && isDate(x.d) && x.d >= today);
-    const libres = list.filter(x => !x.e).length;
-    $("moniSummary").textContent = list.length ? list.length + " examen" + (list.length > 1 ? "s" : "") + " à venir" + (libres ? " · " + libres + " place" + (libres > 1 ? "s" : "") + " à remplir" : "") : "Aucun examen à venir.";
+    if (exams) moniExams = exams;
+    const today = todayStr(), tout = moniExams.filter(x => x && isDate(x.d) && x.d >= today && typeof x.e === "string");
+    const q = norm($("moniSearch").value || ""); $("moniSearchClear").hidden = !q;
+    const list = q ? tout.filter(x => norm(x.e).includes(q)) : tout;
+    const libres = tout.filter(x => !x.e.trim()).length;
+    $("moniSummary").textContent = tout.length ? tout.length + " examen" + (tout.length > 1 ? "s" : "") + " à venir" + (libres ? " · " + libres + " place" + (libres > 1 ? "s" : "") + " à remplir" : "") : "Aucun examen à venir.";
     const box = $("moniList"); box.replaceChildren();
-    const par = new Map(); list.forEach(x => { if (!par.has(x.d)) par.set(x.d, []); par.get(x.d).push(x); });
-    par.forEach((items, d) => {
-      const dd = Math.round((parse(d) - parse(today)) / 86400000);
-      const g = el("section", "moni-jour");
-      const h = el("h3", "moni-date", longDate(d).replace(/^./, c => c.toUpperCase()));
-      h.append(el("small", null, dd === 0 ? "Aujourd'hui" : dd === 1 ? "Demain" : "Dans " + dd + " jours"));
-      g.append(h);
-      items.forEach(x => {
-        const row = el("div", "moni-row" + (x.e ? "" : " libre"));
-        row.append(el("span", "moni-nom", x.e || "🟡 Place à remplir"), el("span", "moni-lieu", x.l ? "📍 " + x.l : ""));
-        g.append(row);
-      });
-      box.append(g);
+    if (q && !list.length) { const e = el("div", "empty"); e.append(el("div", "big", "🔍"), el("p", null, "Aucun élève trouvé pour « " + $("moniSearch").value.trim() + " ».")); box.append(e); return; }
+    if (!list.length) { const e = el("div", "empty"); e.append(el("div", "big", "📅"), el("p", null, "Aucun examen à venir pour l'instant.")); box.append(e); return; }
+    const mois = new Map(); list.forEach(x => { const k = x.d.slice(0, 7); if (!mois.has(k)) mois.set(k, []); mois.get(k).push(x); });
+    const bar = el("div", "dtools");
+    const ouvrir = (v) => { mois.forEach((_, k) => moniOpen.set(k, v)); drawVueMoniteur(); };
+    const oa = el("button", "linkbtn", "Tout déplier"); oa.type = "button"; oa.onclick = () => ouvrir(true);
+    const ca = el("button", "linkbtn", "Tout replier"); ca.type = "button"; ca.onclick = () => ouvrir(false);
+    bar.append(oa, ca); box.append(bar);
+    const cur = today.slice(0, 7); let premier = true;
+    mois.forEach((items, k) => {
+      const [y, m] = k.split("-").map(Number), isCur = k === cur;
+      const det = el("details", "month fold" + (isCur ? " current" : ""));
+      det.open = moniOpen.has(k) ? moniOpen.get(k) : (premier || !!q); premier = false;
+      det.addEventListener("toggle", () => moniOpen.set(k, det.open));
+      const head = el("div", "month-head"), title = el("h2", null, MONTHS_FULL[m - 1] + " " + y);
+      if (isCur) title.append(el("span", "now", "Ce mois-ci"));
+      const stats = el("div", "month-stats"), lib = items.filter(x => !x.e.trim()).length;
+      stats.append(el("span", "pill", items.length + " examen" + (items.length > 1 ? "s" : "")));
+      if (lib) stats.append(el("span", "pill tbdp", lib + " place" + (lib > 1 ? "s" : "") + " à remplir"));
+      head.append(title, stats);
+      const sum = el("summary"); sum.append(head, el("span", "chev", "▾")); det.append(sum);
+      const wrapc = el("div", "dcards"); items.forEach(x => wrapc.append(moniCarte(x, today))); det.append(wrapc);
+      box.append(det);
     });
   }
+  $("moniSearch").addEventListener("input", () => drawVueMoniteur());
+  $("moniSearchClear").onclick = () => { $("moniSearch").value = ""; drawVueMoniteur(); $("moniSearch").focus(); };
   $("moniLogout").onclick = async () => { desabonnerMoniteurs(); await auth.signOut(); };
 
   // ---------- verrouillage des mois passés ----------
