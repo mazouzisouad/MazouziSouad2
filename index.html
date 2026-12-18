@@ -745,6 +745,12 @@ h1 { font-size: 30px !important }
   .duo-vide .big { font-size: 44px; margin-bottom: 8px }
   .duo-vide p { margin: 0; font-size: 17px; font-weight: 600 }
 }
+/* Numéro de passage */
+.pill.passp { background: transparent; border: 1.5px solid var(--line); color: var(--muted); font-weight: 700; font-size: 12.5px; padding: 2px 9px; white-space: nowrap }
+.pill.passp.p2 { border-color: #d9a25a; color: #9a5a12 }
+.pill.passp.p3 { border-color: #d65c5c; color: #b42323; background: #fdecec }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pill.passp.p2 { color: #f0b46a } :root:not([data-theme="light"]) .pill.passp.p3 { background: transparent; color: #ff8a8a } }
+.mname .pill.passp { font-size: 11.5px; padding: 1px 7px; vertical-align: 2px; font-style: normal }
 </style>
 
 </head>
@@ -822,7 +828,7 @@ h1 { font-size: 30px !important }
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
   <div class="duo-vide" aria-hidden="true"><div><div class="big">👈</div><p>Touchez un examen pour voir sa fiche ici.</p></div></div>
-  <p class="version">Version du 18 déc. · iPad en deux colonnes</p>
+  <p class="version">Version du 18 déc. · numéro de passage · places libres à envoyer</p>
 </div>
 </div>
 

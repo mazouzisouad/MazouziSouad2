@@ -357,7 +357,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const day = el("div", "mday");
     day.append(el("b", null, String(d.getDate())), el("span", null, byAcc ? MONTHS[d.getMonth()] : DAYS[d.getDay()]));
     const mid = el("div", "mmid");
-    mid.append(el("div", "mname" + (noName(r) ? " tbd" : ""), nameOf(r)));
+    { const mn = el("div", "mname" + (noName(r) ? " tbd" : ""), nameOf(r)); const bp = badgePassage(r); if (bp) mn.append(" ", bp); mid.append(mn); }
     const sub = el("div", "msub");
     if (byAcc) sub.append(el("span", null, DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear()));
     else if (r.accompagnateur) { const a = el("span"); a.append(avatar(r.accompagnateur), r.accompagnateur); sub.append(a); } else sub.append(el("span", "tbd", "👤 À définir"));
@@ -433,7 +433,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const closeAll = el("button", "linkbtn", "Tout replier"); closeAll.type = "button";
     closeAll.onclick = () => { curKeys.forEach(k => foldState.set(k, false)); render(); };
     const pdf = el("button", "linkbtn", "🖨️ PDF"); pdf.type = "button"; pdf.onclick = ouvrirPdf;
-    bar.append(pdf, openAll, closeAll);
+    const pl = el("button", "linkbtn", "📣 Places libres"); pl.type = "button"; pl.onclick = partagerPlacesLibres;
+    bar.append(pl, pdf, openAll, closeAll);
     list.append(bar);
   }
 
@@ -455,6 +456,27 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const txt = texteDate(date, items);
     if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
     try { await navigator.clipboard.writeText(txt); toast("Liste copiée : collez-la dans WhatsApp ✓"); }
+    catch (e) { $("shareText").value = txt; $("shareOverlay").hidden = false; $("shareText").select(); }
+  }
+
+  // ---------- message « places libres » prêt à envoyer ----------
+  function textePlacesLibres() {
+    const today = todayStr(), libres = allRows.filter(r => inMode(r) && r.date >= today && noName(r)).sort((a, b) => a.date.localeCompare(b.date) || (a.lieu || "").localeCompare(b.lieu || ""));
+    if (!libres.length) return null;
+    const par = new Map(); libres.forEach(r => { const k = r.date + "|" + (r.lieu || ""); par.set(k, (par.get(k) || 0) + 1); });
+    const lignes = ["📣 Places libres " + (mode === "B" ? "(dates B) " : "") + "à l'examen :"];
+    par.forEach((n, k) => {
+      const [date, lieu] = k.split("|"), d = parse(date);
+      lignes.push("• " + DAYS_FULL[d.getDay()].replace(/^./, c => c.toUpperCase()) + " " + d.getDate() + " " + MONTHS_LONG[d.getMonth()] + " — " + (lieu || "lieu à définir") + (n > 1 ? " (" + n + " places)" : ""));
+    });
+    lignes.push("", "Total : " + libres.length + " place" + (libres.length > 1 ? "s" : "") + ". Prévenez-moi si un élève est disponible 🙂");
+    return lignes.join("\n");
+  }
+  async function partagerPlacesLibres() {
+    const txt = textePlacesLibres();
+    if (!txt) { toast("Aucune place libre à venir 👍"); return; }
+    if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    try { await navigator.clipboard.writeText(txt); toast("Places libres copiées : collez-les dans WhatsApp ✓"); }
     catch (e) { $("shareText").value = txt; $("shareOverlay").hidden = false; $("shareText").select(); }
   }
 
@@ -846,6 +868,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const who = el("div", "who");
     const nr = el("div", "name-row");
     nr.append(el("span", "name" + (noName(r) ? " tbd" : ""), nameOf(r)));
+    { const bp = badgePassage(r); if (bp) nr.append(bp); }
     if (!isPast && doublons(r).length) nr.append(el("span", "pill dup", "⚠️ inscrit " + (doublons(r).length + 1) + " fois"));
     if (!isPast && absence(r.accompagnateur, r.date)) { const pa = el("span", "pill absp", "🙅 " + r.accompagnateur + " absent(e)"); pa.title = absTxt(absence(r.accompagnateur, r.date)); nr.append(pa); }
     if (!isPast) {
@@ -1586,6 +1609,23 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
 
   // ---------- alerte doublon ----------
   // Autres examens à venir du même élève (même carnet), sans résultat, en ignorant l'examen en cours d'édition
+  // ---------- numéro de passage (1er, 2e, 3e…) ----------
+  let passCache = null, passSrc = null;
+  function passage(r) {
+    if (!r || noName(r)) return 0;
+    if (passSrc !== allRows) {
+      passSrc = allRows; passCache = new Map(); const groupes = new Map();
+      allRows.forEach(x => { if (noName(x)) return; const k = (x.type === "B" ? "B|" : "E|") + norm(x.eleve); if (!groupes.has(k)) groupes.set(k, []); groupes.get(k).push(x); });
+      groupes.forEach(l => l.sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id))).forEach((x, i) => passCache.set(x.id, i + 1)));
+    }
+    return passCache.get(r.id) || 1;
+  }
+  function badgePassage(r) {
+    const n = passage(r); if (!n) return null;
+    const b = el("span", "pill passp" + (n === 2 ? " p2" : n >= 3 ? " p3" : ""), n === 1 ? "1er passage" : n + "e passage");
+    b.title = n === 1 ? "Premier examen de cet élève" : "Cet élève passe l'examen pour la " + n + "e fois";
+    return b;
+  }
   function doublons(r, eleve, ignoreId) {
     const n = norm(eleve !== undefined ? eleve : r && r.eleve);
     if (!n) return [];

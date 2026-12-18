@@ -1,5 +1,5 @@
 // Service worker : l'appli s'ouvre même sans réseau (installée sur le téléphone).
-const CACHE = 'examens-v72';
+const CACHE = 'examens-v73';
 const FILES = ['./', 'index.html', 'app.js', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest', 'config.js',
   'vendor/firebase/firebase-app-compat.js', 'vendor/firebase/firebase-auth-compat.js', 'vendor/firebase/firebase-firestore-compat.js'];
 
