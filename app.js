@@ -79,7 +79,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   function toast(text) { const t = el("div", "toast", text); t.setAttribute("role", "status"); document.body.append(t); setTimeout(() => t.remove(), 1800); }
 
   // ---------- objectif du mois ----------
-  let OBJ = {}, goalEdit = null;
+  let OBJ = {}, goalEdit = null, objErr = "";
   function objMode() { const o = OBJ[mode === "B" ? "B" : "exam"]; return (o && typeof o === "object") ? o : {}; }
   function objectifDe(month) {
     const o = objMode();
@@ -156,6 +156,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       }
     }
     box.append(nx);
+    if (objErr) box.append(el("div", "goal-warn", objErr));
   }
   async function enregistrerObjectif(month, val) {
     const v = String(val).trim() === "" ? 0 : Number(val);
@@ -164,15 +165,22 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const cur = Object.assign({}, objMode());
     // les mois d'avant gardent leur objectif actuel
     const ceMois = todayStr().slice(0, 7);
-    for (let x = ceMois; x < month; x = moisSuivant(x)) { if (!Number.isInteger(cur[x])) { const o = objectifDe(x); if (o) cur[x] = o; } }
+    for (let x = ceMois; x < month; x = moisSuivant(x)) { if (!Number.isInteger(cur[x])) cur[x] = objectifDe(x); }
     cur[month] = v;
     if (v) cur.defaut = v; else delete cur.defaut;
     // on ne garde que les 24 derniers mois
     Object.keys(cur).filter(x => /^\d{4}-\d{2}$/.test(x)).sort().slice(0, -24).forEach(x => delete cur[x]);
     const next = { exam: k === "exam" ? cur : (OBJ.exam || {}), B: k === "B" ? cur : (OBJ.B || {}) };
+    const avant = OBJ;
     goalEdit = null; OBJ = next; render();
-    try { await objRef.set(next); toast(v ? "Objectif " + deMois(month) + " enregistré 🎯" : "Objectif retiré"); }
-    catch (err) { toast(/permission/i.test(String(err && (err.code + err.message))) ? "Publiez les nouvelles règles Firebase pour l'objectif" : "Objectif non enregistré, réessayez"); }
+    try { await objRef.set(next); objErr = ""; render(); toast(v ? "Objectif " + deMois(month) + " enregistré 🎯" : "Objectif retiré"); }
+    catch (err) {
+      // On l'affiche en rouge sous l'objectif (pas seulement 2 secondes), sinon il « disparaît » à la prochaine connexion sans qu'on sache pourquoi
+      objErr = /permission/i.test(String(err && (err.code + err.message)))
+        ? "⚠️ L'objectif n'a pas été enregistré : Firebase le refuse. Publiez les règles Firebase (Firestore → Règles → Publier), puis remettez l'objectif."
+        : "⚠️ L'objectif n'a pas été enregistré (pas de connexion ?). Remettez-le quand internet revient.";
+      OBJ = avant; render(); toast("Objectif non enregistré");
+    }
   }
 
   // ---------- mode « jour d'examen » ----------
@@ -2063,12 +2071,14 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         CENTRES = (v && v.fiches && typeof v.fiches === "object") ? v.fiches : {};
         if (!$("centreOverlay").hidden && !centreEdit) drawCentre();
       }, () => {});
-      objRef = fs.collection("reglages").doc("objectifs");
+      objRef = fs.collection("reglages").doc("objectifs"); objErr = "";
       unsubObj = objRef.onSnapshot((d) => {
         const v = d.exists ? d.data() : null;
         OBJ = (v && typeof v === "object") ? v : {};
         if (loaded) render();
-      }, () => {});
+      }, (err) => {
+        if (/permission/i.test(String(err && (err.code + err.message)))) { objErr = "⚠️ Firebase refuse de lire les objectifs : publiez les règles Firebase (Firestore → Règles → Publier)."; if (loaded) render(); }
+      });
       unsub = col.onSnapshot((snap) => {
         loaded = true;
         allRows = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(r => typeof r.eleve === "string" && isDate(r.date));
