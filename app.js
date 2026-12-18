@@ -227,7 +227,6 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if ((r.lieu || "") !== lieu) { lieu = r.lieu || ""; const lh = el("div", "dv-lieu", "📍 " + (lieu || "Lieu à définir")); if (lieu) { const cl = lieu, fb = el("button", "pill fichebtn", "🏢 Fiche"); fb.type = "button"; fb.onclick = () => ouvrirCentre(cl); lh.append(" ", fb); } list.append(lh); }
       const c = el("div", "dv-card" + (r.resultat === "reussi" ? " ok" : r.resultat === "echec" ? " ko" : ""));
       const nm = el("button", "dv-name" + (noName(r) ? " tbd" : ""), nameOf(r)); nm.type = "button";
-      { const bp = badgePassage(r); if (bp) nm.append(" ", bp); }
       nm.title = "Modifier"; if (canWrite) nm.onclick = () => openSheet(r);
       const acc = el("div", "dv-acc");
       if (r.accompagnateur) { const ab = el("button", "acclink"); ab.type = "button"; ab.append(avatar(r.accompagnateur), r.accompagnateur); ab.onclick = () => ouvrirFiche(r.accompagnateur); acc.append(ab); } else acc.append("Accompagnateur à définir");
@@ -366,7 +365,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const day = el("div", "mday");
     day.append(el("b", null, String(d.getDate())), el("span", null, byAcc ? MONTHS[d.getMonth()] : DAYS[d.getDay()]));
     const mid = el("div", "mmid");
-    { const mn = el("div", "mname" + (noName(r) ? " tbd" : ""), nameOf(r)); const bp = badgePassage(r); if (bp) mn.append(" ", bp); mid.append(mn); }
+    { const mn = el("div", "mname" + (noName(r) ? " tbd" : ""), nameOf(r)); mid.append(mn); }
     const sub = el("div", "msub");
     if (byAcc) sub.append(el("span", null, DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear()));
     else if (r.accompagnateur) { const a = el("span"); a.append(avatar(r.accompagnateur), r.accompagnateur); sub.append(a); } else sub.append(el("span", "tbd", "👤 À définir"));
@@ -877,7 +876,6 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const who = el("div", "who");
     const nr = el("div", "name-row");
     nr.append(el("span", "name" + (noName(r) ? " tbd" : ""), nameOf(r)));
-    { const bp = badgePassage(r); if (bp) nr.append(bp); }
     if (!isPast && doublons(r).length) nr.append(el("span", "pill dup", "⚠️ inscrit " + (doublons(r).length + 1) + " fois"));
     if (!isPast && absence(r.accompagnateur, r.date)) { const pa = el("span", "pill absp", "🙅 " + r.accompagnateur + " absent(e)"); pa.title = absTxt(absence(r.accompagnateur, r.date)); nr.append(pa); }
     if (!isPast) {
@@ -1237,7 +1235,6 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const line = el("div", "fline");
     line.append(el("span", "fdate", DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "")),
       el("span", "fname" + (noName(r) ? " tbd" : ""), nameOf(r)), el("span", "flieu", r.lieu ? "📍 " + r.lieu : ""));
-    { const bp = badgePassage(r); if (bp) line.querySelector(".fname").append(" ", bp); }
     if (canWrite) { line.tabIndex = 0; line.onclick = () => { fermerFiche(); openSheet(r); }; }
     return line;
   }
@@ -1707,23 +1704,6 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
 
   // ---------- alerte doublon ----------
   // Autres examens à venir du même élève (même carnet), sans résultat, en ignorant l'examen en cours d'édition
-  // ---------- numéro de passage (1er, 2e, 3e…) ----------
-  let passCache = null, passSrc = null;
-  function passage(r) {
-    if (!r || noName(r)) return 0;
-    if (passSrc !== allRows) {
-      passSrc = allRows; passCache = new Map(); const groupes = new Map();
-      allRows.forEach(x => { if (noName(x)) return; const k = (x.type === "B" ? "B|" : "E|") + norm(x.eleve); if (!groupes.has(k)) groupes.set(k, []); groupes.get(k).push(x); });
-      groupes.forEach(l => l.sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id))).forEach((x, i) => passCache.set(x.id, i + 1)));
-    }
-    return passCache.get(r.id) || 1;
-  }
-  function badgePassage(r) {
-    const n = passage(r); if (!n) return null;
-    const b = el("span", "pill passp" + (n === 2 ? " p2" : n >= 3 ? " p3" : ""), n === 1 ? "1er passage" : n + "e passage");
-    b.title = n === 1 ? "Premier examen de cet élève" : "Cet élève passe l'examen pour la " + n + "e fois";
-    return b;
-  }
   function doublons(r, eleve, ignoreId) {
     const n = norm(eleve !== undefined ? eleve : r && r.eleve);
     if (!n) return [];
