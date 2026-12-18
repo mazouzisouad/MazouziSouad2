@@ -77,7 +77,8 @@ function cellules(entetes, r, id) {
     lieu: r.lieu || '',
     code: '',
     eleves: nom,
-    resultats: r.resultat === 'reussi' ? 'Réussi ✅' : r.resultat === 'echec' ? 'Échec ❌' : '',
+    // Résultat, puis le commentaire de l'examen (comme les notes écrites à la main dans cette colonne)
+    resultats: [r.resultat === 'reussi' ? 'Réussi ✅' : r.resultat === 'echec' ? 'Échec ❌' : '', typeof r.commentaire === 'string' ? r.commentaire.trim().replace(/\s+/g, ' ') : ''].filter(Boolean).join(' · '),
     acc: `${r.accompagnateur || 'À définir'} ${paye(r.payeS)}`,
     walid: paye(r.payeW) + mt('W'),
     brice: paye(r.payeB) + mt('B'),
