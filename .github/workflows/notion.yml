@@ -29,3 +29,10 @@ jobs:
           ROBOT_EMAIL: ${{ secrets.ROBOT_EMAIL }}
           ROBOT_PASSWORD: ${{ secrets.ROBOT_PASSWORD }}
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+      - name: Alerte nouvel appareil connecté
+        if: always()
+        run: node scripts/connexions.mjs
+        env:
+          ROBOT_EMAIL: ${{ secrets.ROBOT_EMAIL }}
+          ROBOT_PASSWORD: ${{ secrets.ROBOT_PASSWORD }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
