@@ -227,6 +227,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if ((r.lieu || "") !== lieu) { lieu = r.lieu || ""; const lh = el("div", "dv-lieu", "📍 " + (lieu || "Lieu à définir")); if (lieu) { const cl = lieu, fb = el("button", "pill fichebtn", "🏢 Fiche"); fb.type = "button"; fb.onclick = () => ouvrirCentre(cl); lh.append(" ", fb); } list.append(lh); }
       const c = el("div", "dv-card" + (r.resultat === "reussi" ? " ok" : r.resultat === "echec" ? " ko" : ""));
       const nm = el("button", "dv-name" + (noName(r) ? " tbd" : ""), nameOf(r)); nm.type = "button";
+      { const bp = badgePassage(r); if (bp) nm.append(" ", bp); }
       nm.title = "Modifier"; if (canWrite) nm.onclick = () => openSheet(r);
       const acc = el("div", "dv-acc");
       if (r.accompagnateur) { const ab = el("button", "acclink"); ab.type = "button"; ab.append(avatar(r.accompagnateur), r.accompagnateur); ab.onclick = () => ouvrirFiche(r.accompagnateur); acc.append(ab); } else acc.append("Accompagnateur à définir");
@@ -1236,6 +1237,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const line = el("div", "fline");
     line.append(el("span", "fdate", DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "")),
       el("span", "fname" + (noName(r) ? " tbd" : ""), nameOf(r)), el("span", "flieu", r.lieu ? "📍 " + r.lieu : ""));
+    { const bp = badgePassage(r); if (bp) line.querySelector(".fname").append(" ", bp); }
     if (canWrite) { line.tabIndex = 0; line.onclick = () => { fermerFiche(); openSheet(r); }; }
     return line;
   }
