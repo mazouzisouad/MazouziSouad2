@@ -725,6 +725,15 @@ h1 { font-size: 30px !important }
 .siriline .fname { font-size: 18px }
 .siriline .flieu { font-size: 14px; color: var(--muted) }
 .sirilien { display: block; padding: 8px 10px; border-radius: 10px; background: var(--line); font-size: 13px; overflow-wrap: anywhere; user-select: all; margin: 6px 0 }
+/* Vue moniteur */
+.moni-list { display: grid; gap: 14px; margin-top: 14px }
+.moni-jour { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; display: grid; gap: 8px }
+.moni-date { margin: 0; font-size: 17px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px }
+.moni-date small { font-size: 13px; font-weight: 600; color: var(--muted) }
+.moni-row { display: flex; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px dashed var(--line) }
+.moni-nom { font-weight: 900 }
+.moni-row.libre .moni-nom { font-weight: 600; font-style: italic; color: var(--muted) }
+.moni-lieu { color: var(--muted); white-space: nowrap }
 </style>
 
 </head>
@@ -748,6 +757,15 @@ h1 { font-size: 30px !important }
     <button type="submit" class="btn main" id="loginBtn">Se connecter</button>
     <button type="button" class="linkbtn" id="forgotBtn">Mot de passe oublié</button>
   </form>
+</div>
+
+<div id="moniteur" hidden>
+<div class="wrap">
+  <div class="topline"><span class="mail" id="moniMail"></span><span class="toplinks"><button type="button" class="linkbtn" id="moniLogout">Se déconnecter</button></span></div>
+  <h1>Examens à venir <span aria-hidden="true">🚗</span></h1>
+  <p class="summary" id="moniSummary">Chargement…</p>
+  <div id="moniList" class="moni-list"></div>
+</div>
 </div>
 
 <div id="app" hidden>
@@ -785,7 +803,7 @@ h1 { font-size: 30px !important }
   <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 18 déc. · raccourci Siri</p>
+  <p class="version">Version du 18 déc. · accès moniteur</p>
 </div>
 </div>
 
@@ -830,6 +848,10 @@ h1 { font-size: 30px !important }
     <div class="field"><span>Absences des accompagnateurs</span>
       <p class="hint">Notez quand un accompagnateur n'est pas disponible (congés, malade…). L'appli vous prévient si vous le mettez sur un examen ce jour-là.</p>
       <div id="listeAbs" class="llist"></div>
+    </div>
+    <div class="field"><span>👨‍🏫 Accès moniteurs</span>
+      <p class="hint">Un moniteur ajouté ici voit seulement les examens à venir : date, élève, lieu et places à remplir. Il ne voit ni les paiements, ni les Dates B, ni les accompagnateurs, et ne peut rien modifier. Créez d'abord son compte dans Firebase (Authentication → Ajouter un utilisateur), puis ajoutez son e-mail ici.</p>
+      <div id="listeMoni" class="llist"></div>
     </div>
     <div class="field"><span>Décoration</span>
       <label class="saison-opt"><input type="checkbox" id="saisonChk"> Décoration de saison (<span id="saisonNom"></span>)</label>

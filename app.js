@@ -1362,6 +1362,103 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   $("siriCopier").onclick = async () => { try { await navigator.clipboard.writeText(SIRI_URL); toast("Lien copié ✓ : collez-le dans le raccourci"); } catch (e) { toast("Copie impossible : recopiez le lien à la main"); } };
   $("siriTester").onclick = () => { $("listesOverlay").hidden = true; ouvrirSiri(); };
 
+  // ---------- accès moniteur : examens seulement (sans paiements, sans Dates B, sans accompagnateurs) ----------
+  let MONITEURS = [], moniRef = null, unsubMoniList = null, vueRef = null, unsubVue = null, vueActuelle = null, vueTimer = null, unsubVueMoni = null;
+  const mailOk = (m) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m);
+  function vueMoniteur() {
+    const today = todayStr();
+    return allRows.filter(r => r.type !== "B" && r.date >= today)
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.lieu || "").localeCompare(b.lieu || "") || (noName(a) - noName(b)) || nameOf(a).localeCompare(nameOf(b)))
+      .slice(0, 400).map(r => ({ d: r.date, e: (r.eleve || "").trim().slice(0, 80), l: (r.lieu || "").slice(0, 120) }));
+  }
+  function publierVueMoniteur() {
+    clearTimeout(vueTimer);
+    vueTimer = setTimeout(async () => {
+      if (!vueRef || !loaded || !MONITEURS.length) return;
+      const exams = vueMoniteur(), cle = JSON.stringify(exams);
+      if (cle === vueActuelle) return;
+      try { await vueRef.set({ maj: new Date().toISOString(), exams }); vueActuelle = cle; } catch (e) {}
+    }, 1500);
+  }
+  function abonnerMoniteurs() {
+    moniRef = fs.collection("reglages").doc("moniteurs");
+    vueRef = fs.collection("vue_moniteur").doc("planning");
+    unsubMoniList = moniRef.onSnapshot((d) => {
+      const v = d.exists ? d.data() : null;
+      MONITEURS = (v && Array.isArray(v.emails)) ? v.emails.filter(x => typeof x === "string") : [];
+      if (!$("listesOverlay").hidden) drawMoniteurs();
+      publierVueMoniteur();
+    }, () => {});
+    unsubVue = vueRef.onSnapshot((d) => { const v = d.exists ? d.data() : null; vueActuelle = v && Array.isArray(v.exams) ? JSON.stringify(v.exams) : null; publierVueMoniteur(); }, () => {});
+  }
+  function desabonnerMoniteurs() {
+    [unsubMoniList, unsubVue, unsubVueMoni].forEach(f => { if (f) f(); });
+    unsubMoniList = unsubVue = unsubVueMoni = null; MONITEURS = []; vueActuelle = null; clearTimeout(vueTimer);
+    $("moniteur").hidden = true;
+  }
+  function drawMoniteurs() {
+    const box = $("listeMoni"); box.replaceChildren();
+    MONITEURS.forEach(m => {
+      const line = el("div", "lline");
+      line.append(el("span", "lname", "👨‍🏫 " + m), el("span", "lused", ""));
+      const del = el("button", "ldel", "×"); del.type = "button"; del.setAttribute("aria-label", "Retirer l'accès de " + m);
+      del.onclick = () => sauverMoniteurs(MONITEURS.filter(x => x !== m), "Accès retiré ✓");
+      line.append(del); box.append(line);
+    });
+    const f = el("div", "ladd");
+    const inp = el("input"); inp.type = "email"; inp.placeholder = "E-mail du moniteur"; inp.maxLength = 120; inp.setAttribute("aria-label", "E-mail du moniteur");
+    const ok = el("button", "btn main", "Ajouter"); ok.type = "button";
+    const go = async () => {
+      const m = inp.value.trim().toLowerCase();
+      if (!mailOk(m)) { toast("Entrez une adresse e-mail valide"); return; }
+      const moi = ($("userMail").textContent || "").trim().toLowerCase();
+      if (m === moi) { toast("C'est votre propre adresse : vous perdriez l'accès complet"); return; }
+      if (MONITEURS.includes(m)) { toast("Ce moniteur a déjà accès"); return; }
+      if (MONITEURS.length >= 20) { toast("20 moniteurs au maximum"); return; }
+      if (await sauverMoniteurs(MONITEURS.concat(m), "Moniteur ajouté ✓")) inp.value = "";
+    };
+    ok.onclick = go; inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+    f.append(inp, ok); box.append(f);
+  }
+  async function sauverMoniteurs(liste, msg) {
+    try { await moniRef.set({ emails: liste }); MONITEURS = liste; drawMoniteurs(); toast(msg); vueActuelle = null; publierVueMoniteur(); return true; }
+    catch (e) { toast(/permission/i.test(String(e && (e.code + e.message))) ? "Publiez d'abord les nouvelles règles Firebase" : "Non enregistré, réessayez"); return false; }
+  }
+  // Ce que voit le moniteur
+  function ouvrirVueMoniteur(u) {
+    $("app").hidden = true; $("login").hidden = true; $("moniteur").hidden = false;
+    $("moniMail").textContent = (u && u.email) || "";
+    $("moniSummary").textContent = "Chargement…"; $("moniList").replaceChildren();
+    unsubVueMoni = fs.collection("vue_moniteur").doc("planning").onSnapshot((d) => {
+      const v = d.exists ? d.data() : null;
+      drawVueMoniteur(v && Array.isArray(v.exams) ? v.exams : []);
+    }, () => {
+      if (unsubVueMoni) { unsubVueMoni(); unsubVueMoni = null; }
+      $("moniteur").hidden = true; auth.signOut(); showLogin("Ce compte n'a pas accès aux dates d'examen.");
+    });
+  }
+  function drawVueMoniteur(exams) {
+    const today = todayStr(), list = exams.filter(x => x && isDate(x.d) && x.d >= today);
+    const libres = list.filter(x => !x.e).length;
+    $("moniSummary").textContent = list.length ? list.length + " examen" + (list.length > 1 ? "s" : "") + " à venir" + (libres ? " · " + libres + " place" + (libres > 1 ? "s" : "") + " à remplir" : "") : "Aucun examen à venir.";
+    const box = $("moniList"); box.replaceChildren();
+    const par = new Map(); list.forEach(x => { if (!par.has(x.d)) par.set(x.d, []); par.get(x.d).push(x); });
+    par.forEach((items, d) => {
+      const dd = Math.round((parse(d) - parse(today)) / 86400000);
+      const g = el("section", "moni-jour");
+      const h = el("h3", "moni-date", longDate(d).replace(/^./, c => c.toUpperCase()));
+      h.append(el("small", null, dd === 0 ? "Aujourd'hui" : dd === 1 ? "Demain" : "Dans " + dd + " jours"));
+      g.append(h);
+      items.forEach(x => {
+        const row = el("div", "moni-row" + (x.e ? "" : " libre"));
+        row.append(el("span", "moni-nom", x.e || "🟡 Place à remplir"), el("span", "moni-lieu", x.l ? "📍 " + x.l : ""));
+        g.append(row);
+      });
+      box.append(g);
+    });
+  }
+  $("moniLogout").onclick = async () => { desabonnerMoniteurs(); await auth.signOut(); };
+
   // ---------- verrouillage des mois passés ----------
   const verrouOn = () => { try { return localStorage.getItem("verrou") !== "off"; } catch (e) { return true; } };
   const verrouille = (r) => !!r && verrouOn() && r.date < todayStr().slice(0, 7) + "-01";
@@ -1622,7 +1719,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     else $("installOverlay").hidden = false;
   };
   $("installClose").onclick = () => { $("installOverlay").hidden = true; };
-  $("listesBtn").onclick = () => { listeArmed = ""; absDelArmed = ""; drawListes(); drawAbsences(); majSaisonBox(); $("verrouChk").checked = verrouOn(); restoreArmed = ""; chargerSauvegardes(); $("listesOverlay").hidden = false; };
+  $("listesBtn").onclick = () => { listeArmed = ""; absDelArmed = ""; drawListes(); drawAbsences(); drawMoniteurs(); majSaisonBox(); $("verrouChk").checked = verrouOn(); restoreArmed = ""; chargerSauvegardes(); $("listesOverlay").hidden = false; };
   $("saveNowBtn").onclick = async () => { $("saveNowBtn").disabled = true; await sauvegarder("manuelle"); $("saveNowBtn").disabled = false; chargerSauvegardes(); };
   $("listesClose").onclick = () => { $("listesOverlay").hidden = true; };
   $("date").addEventListener("change", () => drawChips());
@@ -1768,6 +1865,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (unsubListes) { unsubListes(); unsubListes = null; }
       if (unsubObj) { unsubObj(); unsubObj = null; }
       if (unsubAbs) { unsubAbs(); unsubAbs = null; }
+      desabonnerMoniteurs();
       INDISPOS = [];
       OBJ = {};
       rows = []; loaded = false; col = null;
@@ -1792,6 +1890,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         if (!$("overlay").hidden) drawChips();
         if (!$("listesOverlay").hidden) drawAbsences();
       }, () => {});
+      abonnerMoniteurs();
       centresRef = fs.collection("reglages").doc("centres");
       unsubCentres = centresRef.onSnapshot((d) => {
         const v = d.exists ? d.data() : null;
@@ -1810,11 +1909,13 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         rows = allRows.filter(inMode); modeRows = rows; rows = filtreAcc(rows); drawAccTabs();
         render();
         if (siriAttente) { siriAttente = false; ouvrirSiri(); }
+        publierVueMoniteur();
       }, (err) => {
         loaded = true;
         if (/permission/i.test((err && (err.code + " " + err.message)) || "")) {
-          auth.signOut();
-          showLogin("Ce compte n'a pas accès aux dates d'examen.");
+          [unsubListes, unsubObj, unsubAbs, unsubCentres, unsubMoniList, unsubVue].forEach(f => { if (f) f(); });
+          unsubListes = unsubObj = unsubAbs = unsubCentres = unsubMoniList = unsubVue = null; MONITEURS = [];
+          canWrite = false; ouvrirVueMoniteur(u);
         } else { $("summary").textContent = "Impossible de charger la liste. Vérifiez la connexion."; }
       });
     });
