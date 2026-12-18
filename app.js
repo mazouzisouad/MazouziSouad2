@@ -1445,7 +1445,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const top = el("div", "top"), day = el("div", "day");
     day.append(el("div", "m", DAYS[d.getDay()]), el("div", "n", String(d.getDate())), el("div", "m", MONTHS[d.getMonth()]));
     const who = el("div", "who"), nr = el("div", "name-row");
-    nr.append(el("span", "name" + (noName(r) ? " tbd" : ""), noName(r) ? "🟡 Place à remplir" : r.eleve));
+    nr.append(el("span", "name" + (noName(r) ? " tbd" : ""), noName(r) ? "🟡 Place libre · élève pas encore choisi" : r.eleve));
     const n = daysUntil(x.d);
     nr.append(el("span", "count" + (n === 0 ? " today" : n <= 3 ? " hot" : ""), n === 0 ? "Aujourd'hui !" : n === 1 ? "Demain" : "J-" + n));
     const tags = el("div", "tags");
@@ -1459,7 +1459,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const q = norm($("moniSearch").value || ""); $("moniSearchClear").hidden = !q;
     const list = (q ? tout.filter(x => norm(x.e).includes(q)) : tout.slice()).sort((a, b) => a.d.localeCompare(b.d) || (!a.e.trim()) - (!b.e.trim()) || a.e.localeCompare(b.e));
     const libres = tout.filter(x => !x.e.trim()).length;
-    $("moniSummary").textContent = tout.length ? tout.length + " examen" + (tout.length > 1 ? "s" : "") + " à venir" + (libres ? " · " + libres + " place" + (libres > 1 ? "s" : "") + " à remplir" : "") : "Aucun examen à venir.";
+    $("moniSummary").textContent = tout.length ? tout.length + " examen" + (tout.length > 1 ? "s" : "") + " à venir" + (libres ? " · " + libres + " place" + (libres > 1 ? "s" : "") + " libre" + (libres > 1 ? "s" : "") : "") : "Aucun examen à venir.";
     const box = $("moniList"); box.replaceChildren();
     if (q && !list.length) { const e = el("div", "empty"); e.append(el("div", "big", "🔍"), el("p", null, "Aucun élève trouvé pour « " + $("moniSearch").value.trim() + " ».")); box.append(e); return; }
     if (!list.length) { const e = el("div", "empty"); e.append(el("div", "big", "📅"), el("p", null, "Aucun examen à venir pour l'instant.")); box.append(e); return; }
@@ -1483,7 +1483,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       const n = daysUntil(k);
       right.append(el("span", "pill nextp", n === 0 ? "Aujourd'hui" : n === 1 ? "Demain" : "J-" + n));
       const lib = items.filter(x => !x.e.trim()).length;
-      if (lib) right.append(el("span", "pill tbdp", lib + " à remplir"));
+      if (lib) right.append(el("span", "pill tbdp", lib + " place" + (lib > 1 ? "s" : "") + " libre" + (lib > 1 ? "s" : "")));
       sum.append(left, right, el("span", "chev", "▾")); det.append(sum);
       const wrapc = el("div", "dcards"); items.forEach(x => wrapc.append(moniCarte(x, today))); det.append(wrapc);
       box.append(det);
