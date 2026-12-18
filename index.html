@@ -735,6 +735,16 @@ h1 { font-size: 30px !important }
 .moni-nom { font-weight: 900 }
 .moni-row.libre .moni-nom { font-weight: 600; font-style: italic; color: var(--muted) }
 .moni-lieu { color: var(--muted); white-space: nowrap }
+/* iPad à l'horizontale : deux colonnes (liste à gauche, fiche à droite) */
+.duo-vide { display: none }
+@media (min-width: 1000px) and (orientation: landscape) {
+  #app .wrap { max-width: none !important; margin: 0 calc(min(44vw, 540px) + 8px) 0 0 !important; padding-left: max(28px, env(safe-area-inset-left, 0px)) !important; padding-right: 28px !important }
+  #overlay, #centreOverlay, #ficheOverlay { left: auto !important; width: min(44vw, 540px); background: var(--bg) !important; align-items: stretch !important; justify-content: stretch !important; border-left: 1.5px solid var(--line); z-index: 15 }
+  #overlay .sheet, #centreOverlay .sheet, #ficheOverlay .sheet { max-width: none !important; max-height: none !important; height: 100%; border-radius: 0 !important; box-shadow: none !important; padding-top: calc(env(safe-area-inset-top, 0px) + 20px) !important }
+  .duo-vide { display: flex; position: fixed; top: 0; right: 0; bottom: 0; width: min(44vw, 540px); border-left: 1.5px solid var(--line); background: var(--card); align-items: center; justify-content: center; text-align: center; color: var(--muted); z-index: 10; padding: 24px; box-sizing: border-box }
+  .duo-vide .big { font-size: 44px; margin-bottom: 8px }
+  .duo-vide p { margin: 0; font-size: 17px; font-weight: 600 }
+}
 </style>
 
 </head>
@@ -811,7 +821,8 @@ h1 { font-size: 30px !important }
   <div class="goal" id="goal" hidden></div>
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
-  <p class="version">Version du 18 déc. · accès moniteur (places libres)</p>
+  <div class="duo-vide" aria-hidden="true"><div><div class="big">👈</div><p>Touchez un examen pour voir sa fiche ici.</p></div></div>
+  <p class="version">Version du 18 déc. · iPad en deux colonnes</p>
 </div>
 </div>
 

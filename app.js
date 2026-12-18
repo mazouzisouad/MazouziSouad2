@@ -54,6 +54,9 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   let col = null, rows = [], loaded = false, canWrite = true, view = "next";
   let editingId = null, selAcc = "", selLieu = "", delArmed = false;
 
+  // iPad à l'horizontale : liste à gauche, fiche à droite
+  const DUO = window.matchMedia("(min-width: 1000px) and (orientation: landscape)");
+  const duoSeul = (garder) => { if (!DUO.matches) return; ["overlay", "centreOverlay", "ficheOverlay"].forEach(id => { if (id !== garder && $(id)) $(id).hidden = true; }); };
   const todayStr = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
   const daysUntil = (s) => Math.round((parse(s) - parse(todayStr())) / 86400000);
@@ -1195,7 +1198,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
 
   // ---------- fiche accompagnateur ----------
   let ficheNom = null;
-  function ouvrirFiche(nom) { ficheNom = nom; drawFiche(); $("ficheOverlay").hidden = false; $("ficheOverlay").querySelector(".sheet").scrollTop = 0; }
+  function ouvrirFiche(nom) { duoSeul("ficheOverlay"); ficheNom = nom; drawFiche(); $("ficheOverlay").hidden = false; $("ficheOverlay").querySelector(".sheet").scrollTop = 0; }
   function fermerFiche() { $("ficheOverlay").hidden = true; ficheNom = null; }
   function ligneFiche(r) {
     const d = parse(r.date);
@@ -1261,7 +1264,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   // ---------- fiche centre d'examen (adresse, portail, parking, contact, consignes) ----------
   let CENTRES = {}, centreNom = null, centreEdit = false;
   const CHAMPS_CENTRE = [["adresse", "📍 Adresse", "Ex. : 12 rue de la République, 93000 Bobigny", 200], ["portail", "🔑 Code du portail / accès", "Ex. : 1234B, entrée par la rue arrière", 120], ["parking", "🅿️ Parking", "Ex. : se garer sur le côté, pas devant l'entrée", 200], ["contact", "📞 Contact", "Ex. : accueil 01 23 45 67 89", 120], ["consignes", "📝 Consignes", "Ex. : arriver 15 min avant, pièce d'identité originale", 400]];
-  function ouvrirCentre(nom) { centreNom = nom; centreEdit = false; drawCentre(); $("centreOverlay").hidden = false; $("centreOverlay").querySelector(".sheet").scrollTop = 0; }
+  function ouvrirCentre(nom) { duoSeul("centreOverlay"); centreNom = nom; centreEdit = false; drawCentre(); $("centreOverlay").hidden = false; $("centreOverlay").querySelector(".sheet").scrollTop = 0; }
   function fermerCentre() { $("centreOverlay").hidden = true; centreNom = null; centreEdit = false; }
   function drawCentre() {
     const nom = centreNom; if (!nom) return;
@@ -1676,6 +1679,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   $("eleve").addEventListener("input", majDoublon);
 
   function openSheet(r) {
+    duoSeul("overlay");
     editingId = r ? r.id : null; delArmed = false;
     $("eleve").value = r ? r.eleve : "";
     $("date").value = r ? r.date : "";
