@@ -1471,6 +1471,73 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     try { await moniRef.set({ emails: liste }); MONITEURS = liste; drawMoniteurs(); toast(msg); vueActuelle = null; publierVueMoniteur(); return true; }
     catch (e) { toast(/permission/i.test(String(e && (e.code + e.message))) ? "Publiez d'abord les nouvelles règles Firebase" : "Non enregistré, réessayez"); return false; }
   }
+  // Connexions : chaque appareil qui se connecte est noté. Le robot envoie une notification pour chaque nouvel appareil.
+  let unsubConn = null, CONNEXIONS = [], connDelArmed = "";
+  function appareilId() {
+    let id = "";
+    try { id = localStorage.getItem("appareil_id") || ""; } catch (_) {}
+    if (!/^[A-Za-z0-9]{16,32}$/.test(id)) {
+      const a = new Uint8Array(12); crypto.getRandomValues(a);
+      id = Array.from(a, b => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 56]).join("") + "0000";
+      try { localStorage.setItem("appareil_id", id); } catch (_) {}
+    }
+    return id;
+  }
+  function appareilNom() {
+    const ua = navigator.userAgent || "";
+    const ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const sys = ipad ? "iPad" : /iPhone/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "PC Windows" : /Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "Appareil";
+    const nav = /Edg\//.test(ua) ? "Edge" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "navigateur";
+    const app = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone ? "appli installée" : nav;
+    return (sys + " · " + app + " · n°" + appareilId().slice(0, 4).toUpperCase()).slice(0, 80);
+  }
+  async function noterConnexion(u) {
+    if (!u || !u.uid || !fs) return;
+    const cle = "connexion_notee_" + u.uid;
+    let derniere = 0; try { derniere = +localStorage.getItem(cle) || 0; } catch (_) {}
+    if (Date.now() - derniere < 3600000) return;           // au plus une fois par heure
+    const ref = fs.collection("connexions").doc(appareilId() + "_" + u.uid.slice(0, 12));
+    const now = firebase.firestore.FieldValue.serverTimestamp(), nom = appareilNom();
+    try { await ref.update({ derniere: now, appareil: nom }); }
+    catch (_) {
+      try { await ref.set({ email: (u.email || "").toLowerCase(), appareil: nom, premiere: now, derniere: now, vu: false }); }
+      catch (e) { return; }
+    }
+    try { localStorage.setItem(cle, String(Date.now())); } catch (_) {}
+  }
+  function abonnerConnexions() {
+    unsubConn = fs.collection("connexions").orderBy("derniere", "desc").limit(30).onSnapshot((snap) => {
+      CONNEXIONS = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      if (!$("listesOverlay").hidden) drawConnexions();
+    }, () => {});
+  }
+  function desabonnerConnexions() { if (unsubConn) unsubConn(); unsubConn = null; CONNEXIONS = []; }
+  function quandTs(ts) {
+    const d = ts && typeof ts.toDate === "function" ? ts.toDate() : null;
+    if (!d) return "à l'instant";
+    return "le " + d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + " à " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  }
+  function drawConnexions() {
+    const box = $("listeConn"); if (!box) return; box.replaceChildren();
+    if (!CONNEXIONS.length) { box.append(el("p", "hint", "Aucune connexion notée pour l'instant.")); return; }
+    const moi = appareilId();
+    CONNEXIONS.forEach(c => {
+      const line = el("div", "lline conn");
+      const txt = el("span", "lname");
+      const ici = c.id.startsWith(moi + "_");
+      txt.append(el("b", null, (ici ? "📱 Cet appareil — " : "🔐 ") + (c.appareil || "Appareil")),
+        el("small", null, (c.email || "") + " · 1re fois " + quandTs(c.premiere) + " · dernière " + quandTs(c.derniere)));
+      line.append(txt);
+      const del = el("button", "ldel", connDelArmed === c.id ? "Retirer ?" : "×"); del.type = "button";
+      del.setAttribute("aria-label", "Retirer " + (c.appareil || "cet appareil") + " de la liste");
+      del.onclick = async () => {
+        if (connDelArmed !== c.id) { connDelArmed = c.id; drawConnexions(); return; }
+        connDelArmed = "";
+        try { await fs.collection("connexions").doc(c.id).delete(); toast("Retiré de la liste ✓"); } catch (_) { toast("Non retiré, réessayez"); }
+      };
+      line.append(del); box.append(line);
+    });
+  }
   // Ce que voit le moniteur
   function ouvrirVueMoniteur(u) {
     $("app").hidden = true; $("login").hidden = true; $("moniteur").hidden = false;
@@ -1818,7 +1885,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     else $("installOverlay").hidden = false;
   };
   $("installClose").onclick = () => { $("installOverlay").hidden = true; };
-  $("listesBtn").onclick = () => { listeArmed = ""; absDelArmed = ""; drawListes(); drawAbsences(); drawMoniteurs(); majSaisonBox(); $("verrouChk").checked = verrouOn(); restoreArmed = ""; chargerSauvegardes(); $("listesOverlay").hidden = false; };
+  $("listesBtn").onclick = () => { listeArmed = ""; absDelArmed = ""; drawListes(); drawAbsences(); drawMoniteurs(); connDelArmed = ""; drawConnexions(); majSaisonBox(); $("verrouChk").checked = verrouOn(); restoreArmed = ""; chargerSauvegardes(); $("listesOverlay").hidden = false; };
   $("saveNowBtn").onclick = async () => { $("saveNowBtn").disabled = true; await sauvegarder("manuelle"); $("saveNowBtn").disabled = false; chargerSauvegardes(); };
   $("listesClose").onclick = () => { $("listesOverlay").hidden = true; };
   $("date").addEventListener("change", () => drawChips());
@@ -1964,7 +2031,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (unsubListes) { unsubListes(); unsubListes = null; }
       if (unsubObj) { unsubObj(); unsubObj = null; }
       if (unsubAbs) { unsubAbs(); unsubAbs = null; }
-      desabonnerMoniteurs();
+      desabonnerMoniteurs(); desabonnerConnexions();
       INDISPOS = [];
       OBJ = {};
       rows = []; loaded = false; col = null;
@@ -1989,7 +2056,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         if (!$("overlay").hidden) drawChips();
         if (!$("listesOverlay").hidden) drawAbsences();
       }, () => {});
-      abonnerMoniteurs();
+      abonnerMoniteurs(); abonnerConnexions(); noterConnexion(u);
       centresRef = fs.collection("reglages").doc("centres");
       unsubCentres = centresRef.onSnapshot((d) => {
         const v = d.exists ? d.data() : null;
@@ -2013,7 +2080,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       }, (err) => {
         loaded = true;
         if (/permission/i.test((err && (err.code + " " + err.message)) || "")) {
-          [unsubListes, unsubObj, unsubAbs, unsubCentres, unsubMoniList, unsubVue].forEach(f => { if (f) f(); });
+          [unsubListes, unsubObj, unsubAbs, unsubCentres, unsubMoniList, unsubVue, unsubConn].forEach(f => { if (f) f(); }); unsubConn = null;
           unsubListes = unsubObj = unsubAbs = unsubCentres = unsubMoniList = unsubVue = null; MONITEURS = [];
           canWrite = false; ouvrirVueMoniteur(u);
         } else { $("summary").textContent = "Impossible de charger la liste. Vérifiez la connexion."; }

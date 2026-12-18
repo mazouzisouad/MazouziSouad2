@@ -97,6 +97,23 @@ service cloud.firestore {
         && request.resource.data.quand is string && request.resource.data.par is string
         && request.resource.data.nb is int && request.resource.data.donnees is string;
     }
+    // Connexions : chaque appareil connecté est noté (pour l'alerte « nouvel appareil »).
+    // Chacun ne peut noter que sa propre connexion ; seule la direction (et le robot) lit la liste.
+    match /connexions/{id} {
+      allow read, delete: if connecte();
+      allow create: if inscrit() && id.size() <= 60
+        && request.resource.data.keys().hasOnly(['email', 'appareil', 'premiere', 'derniere', 'vu'])
+        && request.resource.data.email == request.auth.token.email.lower()
+        && request.resource.data.appareil is string && request.resource.data.appareil.size() <= 80
+        && request.resource.data.premiere == request.time && request.resource.data.derniere == request.time
+        && request.resource.data.vu == false;
+      allow update: if (inscrit() && resource.data.email == request.auth.token.email.lower()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['derniere', 'appareil'])
+          && request.resource.data.derniere == request.time
+          && request.resource.data.appareil is string && request.resource.data.appareil.size() <= 80)
+        || (connecte() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vu'])
+          && request.resource.data.vu == true);
+    }
     // Tout le reste : interdit à tout le monde.
     match /{autre=**} {
       allow read, write: if false;
