@@ -963,6 +963,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const tags = el("div", "tags");
     if (r.accompagnateur) { const t = el("button", "acclink"); t.type = "button"; t.title = "Voir la fiche de " + r.accompagnateur; t.append(avatar(r.accompagnateur), r.accompagnateur); t.onclick = (e) => { e.stopPropagation(); ouvrirFiche(r.accompagnateur); }; tags.append(t); } else tags.append(el("span", "tbd", "👤 Accompagnateur à définir"));
     if (r.lieu) { const lb = el("button", "lieulink", "📍 " + r.lieu); lb.type = "button"; lb.title = "Voir la fiche du centre " + r.lieu; lb.onclick = (e) => { e.stopPropagation(); ouvrirCentre(r.lieu); }; tags.append(lb); }
+    if (telOk(r.telephone)) tags.append(lienTel(r.telephone, "tellink"));
     who.append(nr, tags);
     top.append(day, who);
     c.append(top);
@@ -1158,7 +1159,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (fmt === "json") { contenu = b.donnees; type = "application/json"; nom += ".json"; }
     else {
       const { examens } = JSON.parse(b.donnees);
-      const cols = ["date", "eleve", "accompagnateur", "lieu", "type", "payeW", "montantW", "payeB", "montantB", "payeS", "montantS", "resultat", "commentaire"];
+      const cols = ["date", "eleve", "accompagnateur", "lieu", "type", "payeW", "montantW", "payeB", "montantB", "payeS", "montantS", "resultat", "commentaire", "telephone"];
       const esc = (v) => { v = v === undefined || v === null ? "" : v === true ? "oui" : v === false ? "non" : String(v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
       const lignes = [cols.join(";")].concat(examens.map(e => cols.map(c => esc(c === "type" ? (e.data.type === "B" ? "Date B" : "Examen") : e.data[c])).join(";")));
       contenu = "\ufeff" + lignes.join("\r\n"); type = "text/csv;charset=utf-8"; nom += ".csv";
@@ -1497,11 +1498,15 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   // ---------- accès moniteur : examens seulement (sans paiements, sans Dates B, sans accompagnateurs) ----------
   let MONITEURS = [], moniRef = null, unsubMoniList = null, vueRef = null, unsubVue = null, vueActuelle = null, vueTimer = null, unsubVueMoni = null;
   const mailOk = (m) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m);
+  // Le moniteur ne voit que la semaine à venir (7 jours). On publie 3 jours de plus, pour que sa vue
+  // reste complète même si l'appli n'est pas ouverte chaque jour ; l'écran du moniteur coupe à 7 jours.
+  const MONI_JOURS = 7;
+  function isoPlus(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
   function vueMoniteur() {
-    const today = todayStr();
-    return allRows.filter(r => r.type !== "B" && r.date >= today)
+    const today = todayStr(), fin = isoPlus(MONI_JOURS + 3);
+    return allRows.filter(r => r.type !== "B" && r.date >= today && r.date <= fin)
       .sort((a, b) => a.date.localeCompare(b.date) || (a.lieu || "").localeCompare(b.lieu || "") || (noName(a) - noName(b)) || nameOf(a).localeCompare(nameOf(b)))
-      .slice(0, 400).map(r => ({ d: r.date, e: (r.eleve || "").trim().slice(0, 80), l: (r.lieu || "").slice(0, 120) }));
+      .slice(0, 400).map(r => { const x = { d: r.date, e: (r.eleve || "").trim().slice(0, 80), l: (r.lieu || "").slice(0, 120) }; if (telOk(r.telephone) && !noName(r)) x.t = r.telephone.trim(); return x; });
   }
   function publierVueMoniteur() {
     clearTimeout(vueTimer);
@@ -1638,6 +1643,12 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   }
   let moniExams = [];
   const moniOpen = new Map();
+  // Lien « appeler » pour un numéro de téléphone (fiche, carte, vue moniteur)
+  function telOk(t) { return typeof t === "string" && /^\+?[0-9][0-9 .-]{5,19}$/.test(t.trim()); }
+  function lienTel(t, cls, texte) {
+    const a = el("a", cls, texte || "📞 " + t.trim()); a.href = "tel:" + t.replace(/[^0-9+]/g, "");
+    a.setAttribute("aria-label", "Appeler le " + t.trim()); a.onclick = (e) => e.stopPropagation(); return a;
+  }
   function moniCarte(x, today) {
     const r = { eleve: x.e, date: x.d, lieu: x.l };
     const c = el("article", "card"), d = parse(x.d);
@@ -1650,18 +1661,19 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     const tags = el("div", "tags");
     tags.append(x.l ? el("span", null, "📍 " + x.l) : el("span", "tbd", "📍 Lieu à définir"));
     who.append(nr, tags); top.append(day, who); c.append(top);
+    if (telOk(x.t)) c.append(lienTel(x.t, "btn appel", "📞 Appeler " + (x.e.trim().split(/\s+/)[0] || "l'élève") + " · " + x.t.trim()));
     return c;
   }
   function drawVueMoniteur(exams) {
     if (exams) moniExams = exams;
-    const today = todayStr(), tout = moniExams.filter(x => x && isDate(x.d) && x.d >= today && typeof x.e === "string");
+    const today = todayStr(), fin = isoPlus(MONI_JOURS), tout = moniExams.filter(x => x && isDate(x.d) && x.d >= today && x.d <= fin && typeof x.e === "string");
     const q = norm($("moniSearch").value || ""); $("moniSearchClear").hidden = !q;
     const list = (q ? tout.filter(x => norm(x.e).includes(q)) : tout.slice()).sort((a, b) => a.d.localeCompare(b.d) || (!a.e.trim()) - (!b.e.trim()) || a.e.localeCompare(b.e));
     const libres = tout.filter(x => !x.e.trim()).length;
-    $("moniSummary").textContent = tout.length ? tout.length + " examen" + (tout.length > 1 ? "s" : "") + " à venir" + (libres ? " · " + libres + " place" + (libres > 1 ? "s" : "") + " libre" + (libres > 1 ? "s" : "") : "") : "Aucun examen à venir.";
+    $("moniSummary").textContent = tout.length ? tout.length + " examen" + (tout.length > 1 ? "s" : "") + " cette semaine" + (libres ? " · " + libres + " place" + (libres > 1 ? "s" : "") + " libre" + (libres > 1 ? "s" : "") : "") : "Aucun examen dans les 7 prochains jours.";
     const box = $("moniList"); box.replaceChildren();
     if (q && !list.length) { const e = el("div", "empty"); e.append(el("div", "big", "🔍"), el("p", null, "Aucun élève trouvé pour « " + $("moniSearch").value.trim() + " ».")); box.append(e); return; }
-    if (!list.length) { const e = el("div", "empty"); e.append(el("div", "big", "📅"), el("p", null, "Aucun examen à venir pour l'instant.")); box.append(e); return; }
+    if (!list.length) { const e = el("div", "empty"); e.append(el("div", "big", "📅"), el("p", null, "Aucun examen dans les 7 prochains jours.")); box.append(e); return; }
     const jours = new Map(); list.forEach(x => { if (!jours.has(x.d)) jours.set(x.d, []); jours.get(x.d).push(x); });
     const bar = el("div", "dtools");
     const ouvrir = (v) => { jours.forEach((_, k) => moniOpen.set(k, v)); drawVueMoniteur(); };
@@ -1700,7 +1712,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     sheetLocked = on;
     $("sheet").classList.toggle("locked", on);
     $("lockBar").hidden = !on;
-    ["eleve", "date", "commentaire", "montW", "montB", "montS"].forEach(id => { $(id).readOnly = on; });
+    ["eleve", "telephone", "date", "commentaire", "montW", "montB", "montS"].forEach(id => { $(id).readOnly = on; });
     $("saveBtn").hidden = on;
     if (sheetRow) { $("delBtn").hidden = on; $("moveBtn").hidden = on; }
   }
@@ -1880,6 +1892,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     $("eleve").value = r ? r.eleve : "";
     $("date").value = r ? r.date : "";
     $("commentaire").value = r && typeof r.commentaire === "string" ? r.commentaire : "";
+    $("telephone").value = r && typeof r.telephone === "string" ? r.telephone : "";
     const isB = r ? r.type === "B" : mode === "B";
     ["W", "B", "S"].forEach(k => { $("mont" + k).value = r && typeof r["montant" + k] === "number" ? String(r["montant" + k]) : ""; $("mont" + k).closest("label").hidden = isB && k !== "S"; });
     selAcc = r ? (r.accompagnateur || "") : ""; selLieu = r ? (r.lieu || "") : "";
@@ -1951,9 +1964,11 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       const inp = el("input", "wizinp"); inp.maxLength = 80; inp.placeholder = "Prénom et nom"; inp.value = wiz.eleve; inp.autocapitalize = "words";
       inp.setAttribute("aria-label", "Prénom et nom de l'élève");
       const ok = el("button", "btn main", "Suivant ›"); ok.type = "button";
-      const go = () => { wiz.eleve = inp.value.trim().slice(0, 80); wizSuivant(); };
+      const go = () => { const t = tel.value.trim(); if (t && !telOk(t)) { toast("Numéro de téléphone incorrect"); tel.focus(); return; } wiz.eleve = inp.value.trim().slice(0, 80); wiz.tel = t; wizSuivant(); };
       ok.onclick = go; inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
-      box.append(inp, grosBtn("Je le mettrai plus tard", "La place restera « Élève à définir »", false, () => { wiz.eleve = ""; wizSuivant(); }, "doux"));
+      const tel = el("input", "wizinp wiztel"); tel.type = "tel"; tel.inputMode = "tel"; tel.maxLength = 20; tel.placeholder = "📞 Téléphone (facultatif)"; tel.value = wiz.tel || "";
+      tel.setAttribute("aria-label", "Téléphone de l'élève, facultatif");
+      box.append(inp, tel, grosBtn("Je le mettrai plus tard", "La place restera « Élève à définir »", false, () => { wiz.eleve = ""; wizSuivant(); }, "doux"));
       bas.append(retour, ok); box.append(bas);
       setTimeout(() => inp.focus(), 60); return;
     }
@@ -1991,7 +2006,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       b.append(el("span", "ic", ic), el("span", "t", null), el("span", "mod", "Modifier"));
       b.querySelector(".t").append(el("small", null, lbl), el("b", null, val));
       b.onclick = () => { wiz.retour = true; wizAller(i); }; return b; };
-    box.append(ligne("👤", "Élève", wiz.eleve || "Élève à définir", 0, !wiz.eleve),
+    box.append(ligne("👤", "Élève", (wiz.eleve || "Élève à définir") + (wiz.tel ? " · 📞 " + wiz.tel : ""), 0, !wiz.eleve),
       ligne("📅", "Date", wiz.date ? dateLongue(wiz.date) : "Pas encore choisie", 1, !wiz.date),
       ligne("📍", "Centre", wiz.lieu || "Pas encore choisi", 2, !wiz.lieu),
       ligne("🚗", "Accompagnateur", wiz.acc || "À définir", 3, !wiz.acc));
@@ -2005,10 +2020,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       const w = wiz; fermerWiz();
       if (libre) {             // on remplit la place libre existante (on garde son accompagnateur si on n'en a pas choisi)
         openSheet(libre);
-        $("eleve").value = w.eleve; if (w.acc) selAcc = w.acc;
+        $("eleve").value = w.eleve; if (w.tel) $("telephone").value = w.tel; if (w.acc) selAcc = w.acc;
       } else {
         openSheet(null);
-        $("eleve").value = w.eleve; $("date").value = w.date; selLieu = w.lieu; selAcc = w.acc;
+        $("eleve").value = w.eleve; $("telephone").value = w.tel || ""; $("date").value = w.date; selLieu = w.lieu; selAcc = w.acc;
       }
       drawChips(); majDoublon();
       $("sheet").requestSubmit();
@@ -2090,6 +2105,9 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (!col) { $("formMsg").textContent = "Connectez-vous d'abord."; return; }
     if (sheetLocked) return;
     const data = { eleve: $("eleve").value.trim(), accompagnateur: selAcc, lieu: selLieu, date: $("date").value, commentaire: $("commentaire").value.trim() };
+    const tel = $("telephone").value.trim().replace(/\s+/g, " ");
+    if (tel) { if (!telOk(tel)) { $("formMsg").textContent = "Numéro de téléphone incorrect (ex. 06 12 34 56 78)."; return; } data.telephone = tel; }
+    else if (editingId) data.telephone = firebase.firestore.FieldValue.delete();
     for (const k of ["W", "B", "S"]) {
       const raw = $("mont" + k).value.trim().replace(",", ".");
       if (raw === "") { if (editingId) data["montant" + k] = firebase.firestore.FieldValue.delete(); continue; }

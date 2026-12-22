@@ -811,6 +811,10 @@ h1 { font-size: 30px !important }
 .aj.libre { box-shadow: inset 0 0 0 1.5px var(--unpaid); outline: 1.5px dashed var(--unpaid); outline-offset: 1px }
 .aj.auj { outline: 2px solid var(--fg); outline-offset: 1px }
 button.aj { cursor: pointer }
+/* Téléphone de l'élève */
+.tellink { color: inherit; font-weight: 700; text-decoration: none; white-space: nowrap }
+.btn.appel { display: flex; justify-content: center; margin-top: 10px; width: 100%; min-height: 44px; text-decoration: none; background: var(--primary); color: var(--primary-fg); border-color: var(--primary); font-weight: 800 }
+.wiztel { margin-top: 10px; font-size: 17px; font-weight: 600 }
 </style>
 
 </head>
@@ -888,7 +892,7 @@ button.aj { cursor: pointer }
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
   <div class="duo-vide" aria-hidden="true"><div><div class="big">👈</div><p>Touchez un examen pour voir sa fiche ici.</p></div></div>
-  <p class="version">Version du 22 déc. · année + chiffre sur l’icône</p>
+  <p class="version">Version du 22 déc. · téléphone élève + moniteur 7 jours</p>
 </div>
 </div>
 
@@ -903,6 +907,7 @@ button.aj { cursor: pointer }
       <p class="hint" id="voiceMsg" role="status"></p>
     </div>
     <label class="field"><span>Élève (vous pouvez le mettre plus tard)</span><input id="eleve" maxlength="80" placeholder="Prénom et nom"></label>
+    <label class="field"><span>📞 Téléphone de l'élève (facultatif, visible par les moniteurs)</span><input id="telephone" type="tel" inputmode="tel" maxlength="20" placeholder="06 12 34 56 78" autocomplete="off"></label>
     <p class="duphint" id="dupHint" role="status" hidden></p>
     <div class="field"><span>Accompagnateur (vous pouvez le mettre plus tard)</span><div class="chips" id="accChips"></div></div>
     <p class="duphint abshint" id="absHint" role="status" hidden></p>
@@ -942,7 +947,7 @@ button.aj { cursor: pointer }
       <div id="listeAbs" class="llist"></div>
     </div>
     <div class="field"><span>👨‍🏫 Accès moniteurs</span>
-      <p class="hint">Un moniteur ajouté ici voit seulement les examens à venir : date, élève, lieu et places à remplir. Les places libres lui sont signalées (« Place libre · élève pas encore choisi »), mais lui ne peut pas les remplir. Il ne voit ni les paiements, ni les Dates B, ni les accompagnateurs, et ne peut rien modifier. Créez d'abord son compte dans Firebase (Authentication → Ajouter un utilisateur), puis ajoutez son e-mail ici.</p>
+      <p class="hint">Un moniteur ajouté ici voit seulement les examens des 7 prochains jours : date, élève, téléphone de l'élève (avec un bouton pour l'appeler), lieu et places à remplir. Les places libres lui sont signalées (« Place libre · élève pas encore choisi »), mais lui ne peut pas les remplir. Il ne voit ni les paiements, ni les Dates B, ni les accompagnateurs, et ne peut rien modifier. Créez d'abord son compte dans Firebase (Authentication → Ajouter un utilisateur), puis ajoutez son e-mail ici.</p>
       <div id="listeMoni" class="llist"></div>
     </div>
     <div class="field"><span>🔐 Connexions</span>
