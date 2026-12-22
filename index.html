@@ -785,6 +785,32 @@ h1 { font-size: 30px !important }
 .wizbas .btn.main { flex: 2 }
 .wizbas .btn:disabled { opacity: .45 }
 .wizinfo { margin: 4px 0 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--paid) 14%, transparent); font-size: 14px; line-height: 1.35 }
+.badgesel { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); color: var(--fg) }
+/* L'année en un coup d'œil */
+.annee-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: center }
+.annee-h h2 { margin: 0 }
+.annee-h .hint { margin: 2px 0 0 }
+.annee-h .btn { min-width: 44px; min-height: 44px; justify-content: center; font-size: 20px }
+.alegende { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px; font-size: 12px; color: var(--muted); font-weight: 600 }
+.alegende .aj { width: 12px; height: 12px; display: inline-block }
+.alegende .aj.libre { margin-left: 8px }
+.agrille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px }
+@media (max-width: 360px) { .agrille { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (min-width: 640px) { .agrille { grid-template-columns: repeat(4, minmax(0, 1fr)) } }
+.amois-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; font-size: 13px }
+.amois-h b { font-family: var(--f-display); font-weight: 400; font-size: 15px }
+.amois-h span { color: var(--muted); font-weight: 700 }
+.amois-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px }
+.amois-g i { font-style: normal; font-size: 8px; color: var(--muted); text-align: center; font-weight: 700 }
+.aj { aspect-ratio: 1; border-radius: 3px; border: 0; padding: 0; background: color-mix(in srgb, var(--fg) 7%, var(--card)); display: block }
+.aj.n1 { background: color-mix(in srgb, var(--fg) 34%, var(--card)) }
+.aj.n2 { background: color-mix(in srgb, var(--fg) 50%, var(--card)) }
+.aj.n3 { background: color-mix(in srgb, var(--fg) 72%, var(--card)) }
+.aj.n4 { background: var(--fg) }
+.aj.vide { background: transparent }
+.aj.libre { box-shadow: inset 0 0 0 1.5px var(--unpaid); outline: 1.5px dashed var(--unpaid); outline-offset: 1px }
+.aj.auj { outline: 2px solid var(--fg); outline-offset: 1px }
+button.aj { cursor: pointer }
 </style>
 
 </head>
@@ -862,7 +888,7 @@ h1 { font-size: 30px !important }
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
   <div class="duo-vide" aria-hidden="true"><div><div class="big">👈</div><p>Touchez un examen pour voir sa fiche ici.</p></div></div>
-  <p class="version">Version du 19 déc. · assistant pas à pas</p>
+  <p class="version">Version du 22 déc. · année + chiffre sur l’icône</p>
 </div>
 </div>
 
@@ -927,6 +953,17 @@ h1 { font-size: 30px !important }
       <label class="saison-opt"><input type="checkbox" id="wizChk"> Le bouton ＋ ouvre l'assistant (une question à la fois)</label>
       <p class="hint">Sinon, l'assistant reste disponible en haut de la fiche « Nouvel examen ».</p>
     </div>
+    <div class="field"><span>🔴 Chiffre sur l'icône de l'appli</span>
+      <p class="hint">Un petit chiffre rouge sur l'icône, comme pour les messages. Il se met à jour chaque fois que vous ouvrez l'appli.</p>
+      <select id="badgeSel" class="badgesel" aria-label="Ce que compte le chiffre">
+        <option value="tout">Places libres + résultats à saisir</option>
+        <option value="libres">Places libres à venir</option>
+        <option value="resultats">Résultats à saisir</option>
+        <option value="rien">Pas de chiffre</option>
+      </select>
+      <p class="hint" id="badgeEtat" role="status"></p>
+      <button type="button" class="btn" id="badgeBtn" hidden>🔴 Activer le chiffre</button>
+    </div>
     <div class="field"><span>Décoration</span>
       <label class="saison-opt"><input type="checkbox" id="saisonChk"> Décoration de saison (<span id="saisonNom"></span>)</label>
     </div>
@@ -983,6 +1020,19 @@ h1 { font-size: 30px !important }
     <h2 id="siriTitle" class="fichetitle">🗣️ Prochains examens</h2>
     <div id="siriBody"></div>
     <div class="row-btns"><button type="button" class="btn main" id="siriLire">🔊 Écouter</button><button type="button" class="btn" id="siriClose">Fermer</button></div>
+  </div>
+</div>
+<div class="overlay" id="anneeOverlay" hidden>
+  <div class="sheet anneesheet" role="dialog" aria-modal="true" aria-labelledby="anneeTitre">
+    <div class="annee-h">
+      <button type="button" class="btn" id="anneePrev">‹</button>
+      <div><h2 id="anneeTitre">2026</h2><p class="hint" id="anneeSous"></p></div>
+      <button type="button" class="btn" id="anneeNext">›</button>
+    </div>
+    <div class="alegende"><span>Moins</span><b class="aj n1"></b><b class="aj n2"></b><b class="aj n3"></b><b class="aj n4"></b><span>Plus</span><b class="aj n2 libre"></b><span>place libre</span></div>
+    <div class="agrille" id="anneeGrille"></div>
+    <p class="hint">Touchez un jour pour l'ouvrir.</p>
+    <div class="row-btns"><button type="button" class="btn" id="anneeClose">Fermer</button></div>
   </div>
 </div>
 <div class="overlay" id="centreOverlay" hidden>

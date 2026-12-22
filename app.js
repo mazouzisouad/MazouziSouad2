@@ -259,8 +259,44 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   $("dayNext").onclick = () => { const j = joursExam(), i = j.indexOf(dayCur); if (i >= 0 && i < j.length - 1) { dayCur = j[i + 1]; drawDay(); } };
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dayView").hidden && $("overlay").hidden) fermerJour(); });
 
+  // ---------- chiffre sur l'icône de l'appli (pastille rouge) ----------
+  // Compte les places libres à venir et/ou les résultats à saisir (examens passés des 30 derniers jours sans Réussi/Échec).
+  // Se met à jour quand l'appli s'ouvre ou change (sans notification « push », iOS ne la réveille pas en arrière-plan).
+  function badgeChoix() { try { return localStorage.getItem("examens_badge") || "tout"; } catch (_) { return "tout"; } }
+  function badgeCompte(choix) {
+    const today = todayStr(), d = new Date(); d.setDate(d.getDate() - 30);
+    const ilya30 = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    const ex = allRows.filter(r => r.type !== "B");
+    const libres = ex.filter(r => r.date >= today && noName(r)).length;
+    const resultats = ex.filter(r => r.date < today && r.date >= ilya30 && !noName(r) && !r.resultat).length;
+    return choix === "libres" ? libres : choix === "resultats" ? resultats : choix === "rien" ? 0 : libres + resultats;
+  }
+  function majBadge() {
+    if (!("setAppBadge" in navigator) || !loaded || !canWrite) return;
+    const n = badgeCompte(badgeChoix());
+    try { (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch (_) {}
+  }
+  function majBadgeBox() {
+    const sel = $("badgeSel"); if (!sel) return;
+    sel.value = badgeChoix();
+    const ok = "setAppBadge" in navigator, perm = window.Notification ? Notification.permission : "denied";
+    const installee = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
+    const n = loaded ? badgeCompte(sel.value) : 0;
+    $("badgeEtat").textContent = !ok || !installee ? "⚠️ Ça marche seulement dans l'appli installée sur l'écran d'accueil (bouton « Installer l'appli »), avec iOS 16.4 ou plus."
+      : perm === "granted" ? "✅ Activé. Chiffre affiché en ce moment : " + n + "."
+      : perm === "denied" ? "⚠️ Refusé par l'iPhone. Allez dans Réglages de l'iPhone → Notifications → Dates d'examen, et autorisez les « Pastilles »."
+      : "Touchez « Activer » : l'iPhone demande l'autorisation (il faut dire « Autoriser »).";
+    $("badgeBtn").hidden = !ok || !installee || perm === "granted";
+  }
+  $("badgeSel").onchange = () => { try { localStorage.setItem("examens_badge", $("badgeSel").value); } catch (_) {} majBadge(); majBadgeBox(); };
+  $("badgeBtn").onclick = async () => {
+    try { await Notification.requestPermission(); } catch (_) {}
+    majBadge(); majBadgeBox();
+  };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") majBadge(); });
   function render() {
     if (!loaded) return;
+    majBadge();
     curKeys = [];
     updateRedoTab();
     const list = $("list");
@@ -442,9 +478,51 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     closeAll.onclick = () => { curKeys.forEach(k => foldState.set(k, false)); render(); };
     const pdf = el("button", "linkbtn", "🖨️ PDF"); pdf.type = "button"; pdf.onclick = ouvrirPdf;
     const pl = el("button", "linkbtn", "📣 Places libres"); pl.type = "button"; pl.onclick = partagerPlacesLibres;
-    bar.append(pl, pdf, openAll, closeAll);
+    const an = el("button", "linkbtn", "🗓️ Année"); an.type = "button"; an.onclick = () => ouvrirAnnee();
+    bar.append(pl, an, pdf, openAll, closeAll);
     list.append(bar);
   }
+
+  // ---------- l'année en un coup d'œil : un carré par jour, plus foncé quand il y a beaucoup d'examens ----------
+  let anneeCur = null;
+  function ouvrirAnnee(y) { anneeCur = y || new Date().getFullYear(); drawAnnee(); $("anneeOverlay").hidden = false; $("anneeOverlay").querySelector(".sheet").scrollTop = 0; }
+  function fermerAnnee() { $("anneeOverlay").hidden = true; }
+  function drawAnnee() {
+    const y = anneeCur, today = todayStr(), pre = y + "-";
+    const parJour = new Map();
+    modeRows.forEach(r => { if (!r.date.startsWith(pre)) return; const j = parJour.get(r.date) || { n: 0, libres: 0 }; j.n++; if (noName(r)) j.libres++; parJour.set(r.date, j); });
+    const total = [...parJour.values()].reduce((a, j) => a + j.n, 0);
+    const mot = mode === "B" ? "date" + (total > 1 ? "s" : "") + " B" : "examen" + (total > 1 ? "s" : "");
+    $("anneeTitre").textContent = String(y);
+    $("anneeSous").textContent = total + " " + mot + " · " + parJour.size + " jour" + (parJour.size > 1 ? "s" : "") + " d'examen";
+    $("anneePrev").setAttribute("aria-label", "Année " + (y - 1)); $("anneeNext").setAttribute("aria-label", "Année " + (y + 1));
+    const niveau = (n) => n >= 6 ? 4 : n >= 4 ? 3 : n >= 2 ? 2 : n >= 1 ? 1 : 0;
+    const box = $("anneeGrille"); box.replaceChildren();
+    for (let m = 0; m < 12; m++) {
+      const mois = el("div", "amois");
+      const nbMois = [...parJour.entries()].filter(([k]) => +k.slice(5, 7) === m + 1).reduce((a, [, j]) => a + j.n, 0);
+      const h = el("div", "amois-h"); h.append(el("b", null, MONTHS_FULL[m]), el("span", null, nbMois ? String(nbMois) : "—"));
+      const g = el("div", "amois-g");
+      ["L", "M", "M", "J", "V", "S", "D"].forEach(x => g.append(el("i", null, x)));
+      const premier = (new Date(y, m, 1).getDay() + 6) % 7, nbJ = new Date(y, m + 1, 0).getDate();
+      for (let k = 0; k < premier; k++) g.append(el("span", "vide"));
+      for (let d = 1; d <= nbJ; d++) {
+        const iso = pre + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0"), j = parJour.get(iso);
+        const c = el(j ? "button" : "span", "aj n" + niveau(j ? j.n : 0) + (j && j.libres ? " libre" : "") + (iso === today ? " auj" : ""));
+        if (j) {
+          c.type = "button";
+          c.setAttribute("aria-label", d + " " + MONTHS_FULL[m].toLowerCase() + " : " + j.n + " " + (j.n > 1 ? "examens" : "examen") + (j.libres ? ", " + j.libres + " place" + (j.libres > 1 ? "s" : "") + " libre" + (j.libres > 1 ? "s" : "") : ""));
+          c.onclick = () => { fermerAnnee(); ouvrirJour(iso); };
+        }
+        g.append(c);
+      }
+      mois.append(h, g); box.append(mois);
+    }
+  }
+  $("anneeClose").onclick = fermerAnnee;
+  $("anneePrev").onclick = () => { anneeCur--; drawAnnee(); };
+  $("anneeNext").onclick = () => { anneeCur++; drawAnnee(); };
+  $("anneeOverlay").addEventListener("click", (e) => { if (e.target === $("anneeOverlay")) fermerAnnee(); });
 
   // ---------- envoyer le planning d'une date (WhatsApp, SMS…) ----------
   function texteDate(date, items) {
@@ -1983,7 +2061,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     else $("installOverlay").hidden = false;
   };
   $("installClose").onclick = () => { $("installOverlay").hidden = true; };
-  $("listesBtn").onclick = () => { listeArmed = ""; absDelArmed = ""; drawListes(); drawAbsences(); drawMoniteurs(); $("wizChk").checked = wizPref(); connDelArmed = ""; drawConnexions(); majSaisonBox(); $("verrouChk").checked = verrouOn(); restoreArmed = ""; chargerSauvegardes(); $("listesOverlay").hidden = false; };
+  $("listesBtn").onclick = () => { listeArmed = ""; absDelArmed = ""; drawListes(); drawAbsences(); drawMoniteurs(); $("wizChk").checked = wizPref(); majBadgeBox(); connDelArmed = ""; drawConnexions(); majSaisonBox(); $("verrouChk").checked = verrouOn(); restoreArmed = ""; chargerSauvegardes(); $("listesOverlay").hidden = false; };
   $("saveNowBtn").onclick = async () => { $("saveNowBtn").disabled = true; await sauvegarder("manuelle"); $("saveNowBtn").disabled = false; chargerSauvegardes(); };
   $("listesClose").onclick = () => { $("listesOverlay").hidden = true; };
   $("date").addEventListener("change", () => drawChips());
@@ -2210,6 +2288,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   };
   $("logoutBtn").onclick = async () => {
     if (unsub) { unsub(); unsub = null; }
+    try { if ("clearAppBadge" in navigator) await navigator.clearAppBadge(); } catch (_) {}
     try { await auth.signOut(); } catch (_) {}
     try { await fs.terminate(); await fs.clearPersistence(); } catch (_) {}
     location.reload();
