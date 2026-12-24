@@ -1439,17 +1439,25 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("centreOverlay").hidden) fermerCentre(); });
 
   // ---------- liens directs (widget, Notion) : #exam=<id> ouvre la fiche, #nouveau[=AAAA-MM-JJ] ouvre un nouvel examen ----------
-  let lienAttente = /^#(exam=|nouveau)/.test(location.hash) ? location.hash : "";
+  let lienAttente = /^#(exam=|nouveau|dicte=)/.test(location.hash) ? location.hash : "";
   function ouvrirLien(h) {
     if (!canWrite) return false;
-    const m = h.match(/^#exam=([A-Za-z0-9_-]{1,64})$/), n = h.match(/^#nouveau(?:=(\d{4}-\d{2}-\d{2}))?$/);
-    if (!m && !n) return false;
+    const m = h.match(/^#exam=([A-Za-z0-9_-]{1,64})$/), n = h.match(/^#nouveau(?:=(\d{4}-\d{2}-\d{2}))?$/), dic = h.match(/^#dicte=(.{1,900})$/);
+    if (!m && !n && !dic) return false;
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
     if (m) {
       const r = allRows.find(x => x.id === m[1]);
       if (!r) { toast("Cet examen n'existe plus"); return true; }
       if (mode !== (r.type === "B" ? "B" : "exam") && $(r.type === "B" ? "modeB" : "modeExam")) $(r.type === "B" ? "modeB" : "modeExam").click();
       openSheet(r);
+    } else if (dic) {
+      // « Dis Siri, nouvel examen » : la phrase dictée remplit la fiche, on vérifie puis on touche « Ajouter »
+      let txt = ""; try { txt = decodeURIComponent(dic[1].replace(/\+/g, " ")); } catch (e) { txt = dic[1]; }
+      txt = txt.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 300);
+      if (mode === "B" && $("modeExam")) $("modeExam").click();
+      openSheet(null);
+      if (txt) { $("voiceText").value = txt; appliquerPhrase(txt); toast("Vérifiez la fiche, puis touchez « Ajouter »"); }
+      return true;
     } else {
       if (mode === "B" && $("modeExam")) $("modeExam").click();
       openSheet(null); if (n[1]) $("date").value = n[1];
@@ -1502,6 +1510,9 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   $("siriOverlay").addEventListener("click", (e) => { if (e.target === $("siriOverlay")) fermerSiri(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("siriOverlay").hidden) fermerSiri(); });
   $("siriLien").textContent = SIRI_URL;
+  const SIRI_AJOUT = location.origin + location.pathname + "#dicte=";
+  $("siriAjoutLien").textContent = SIRI_AJOUT;
+  $("siriAjoutCopier").onclick = async () => { try { await navigator.clipboard.writeText(SIRI_AJOUT); toast("Lien copié ✓ : collez-le dans le raccourci"); } catch (e) { toast("Copie impossible : recopiez le lien à la main"); } };
   $("siriCopier").onclick = async () => { try { await navigator.clipboard.writeText(SIRI_URL); toast("Lien copié ✓ : collez-le dans le raccourci"); } catch (e) { toast("Copie impossible : recopiez le lien à la main"); } };
   $("siriTester").onclick = () => { $("listesOverlay").hidden = true; ouvrirSiri(); };
 

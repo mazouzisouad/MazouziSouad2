@@ -895,7 +895,7 @@ button.aj { cursor: pointer }
   <div class="list" id="list"></div>
   <button class="fab" id="fab" type="button" hidden><span aria-hidden="true">＋</span> <span id="fabLbl">Nouvel examen</span></button>
   <div class="duo-vide" aria-hidden="true"><div><div class="big">👈</div><p>Touchez un examen pour voir sa fiche ici.</p></div></div>
-  <p class="version">Version du 24 déc. · totaux par mois</p>
+  <p class="version">Version du 24 déc. · Siri nouvel examen</p>
 </div>
 </div>
 
@@ -983,6 +983,14 @@ button.aj { cursor: pointer }
       <p class="hint">Pour dire « Dis Siri, prochains examens » : dans l'app <b>Raccourcis</b>, touchez <b>＋</b>, ajoutez l'action <b>Ouvrir les URL</b>, collez le lien ci-dessous, puis nommez le raccourci « Prochains examens ». L'appli s'ouvre et lit les 3 prochains examens.</p>
       <code id="siriLien" class="sirilien"></code>
       <div class="row-btns"><button type="button" class="btn" id="siriCopier">📋 Copier le lien</button><button type="button" class="btn" id="siriTester">▶️ Essayer</button></div>
+      <p class="hint"><b>« Dis Siri, nouvel examen »</b> : dans <b>Raccourcis</b>, touchez <b>＋</b> et ajoutez ces 4 actions dans l'ordre :<br>
+        1. <b>Dicter le texte</b> ;<br>
+        2. <b>Encoder en URL</b> (il prend tout seul le « Texte dicté ») ;<br>
+        3. <b>Texte</b> : collez le lien ci-dessous, puis juste après, touchez la variable <b>« Texte encodé en URL »</b> ;<br>
+        4. <b>Ouvrir les URL</b>.<br>
+        Nommez le raccourci « Nouvel examen ». Dites par exemple : « Karim Benali le 12 janvier à Noisy avec Manel » : la fiche s'ouvre remplie, vous vérifiez et touchez « Ajouter ».</p>
+      <code id="siriAjoutLien" class="sirilien"></code>
+      <div class="row-btns"><button type="button" class="btn" id="siriAjoutCopier">📋 Copier ce lien</button></div>
     </div>
     <div class="field"><span>Sauvegardes</span>
       <p class="hint">Une copie de tous les examens est faite automatiquement chaque dimanche (les 12 dernières sont gardées). Vous pouvez aussi en faire une maintenant.</p>
