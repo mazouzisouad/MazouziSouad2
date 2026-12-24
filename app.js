@@ -15,11 +15,15 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (accFiltre === "__none") return list.filter(r => !(r.accompagnateur || "").trim());
     return list.filter(r => r.accompagnateur === accFiltre);
   }
+  let accMois = "";   // mois compté sur les onglets des accompagnateurs (vide = mois en cours)
   function drawAccTabs() {
     const box = $("accTabs"); if (!box) return;
     box.replaceChildren();
+    // Les chiffres comptent les examens du mois en cours (pas tout l'historique)
+    const ceMois = accMois || todayStr().slice(0, 7), duMois = modeRows.filter(r => r.date.slice(0, 7) === ceMois);
     const c = new Map(); ACCS.forEach(a => c.set(a, 0)); let none = 0;
-    modeRows.forEach(r => { const a = (r.accompagnateur || "").trim(); if (a) c.set(a, (c.get(a) || 0) + 1); else none++; });
+    modeRows.forEach(r => { const a = (r.accompagnateur || "").trim(); if (a && !c.has(a)) c.set(a, 0); });
+    duMois.forEach(r => { const a = (r.accompagnateur || "").trim(); if (a) c.set(a, (c.get(a) || 0) + 1); else none++; });
     const names = [...c.keys()].sort((a, b) => c.get(b) - c.get(a) || (ACCS.indexOf(a) < 0 ? 99 : ACCS.indexOf(a)) - (ACCS.indexOf(b) < 0 ? 99 : ACCS.indexOf(b)));
     const mk = (val, label, n, withAv) => {
       const b = el("button", "acctab"); b.type = "button";
@@ -29,9 +33,15 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       b.onclick = () => { accFiltre = val; try { localStorage.setItem("examens_acc", val); } catch (e) {} rows = filtreAcc(modeRows); foldState.clear(); drawAccTabs(); render(); };
       box.append(b);
     };
-    mk("", "Tous", modeRows.length, false);
+    const decale = (n) => { let [y, m] = ceMois.split("-").map(Number); m += n; if (m > 12) { m = 1; y++; } if (m < 1) { m = 12; y--; } accMois = y + "-" + String(m).padStart(2, "0"); if (accMois === todayStr().slice(0, 7)) accMois = ""; drawAccTabs(); };
+    const nav = el("span", "acctab-mois");
+    const prev = el("button", "acctab-nav", "‹"); prev.type = "button"; prev.setAttribute("aria-label", "Mois précédent"); prev.onclick = () => decale(-1);
+    const next = el("button", "acctab-nav", "›"); next.type = "button"; next.setAttribute("aria-label", "Mois suivant"); next.onclick = () => decale(1);
+    const an = Number(ceMois.slice(0, 4)), nomMois = MONTHS_FULL[Number(ceMois.slice(5, 7)) - 1] + (an !== new Date().getFullYear() ? " " + an : "");
+    nav.append(prev, el("b", null, nomMois), next); box.append(nav);
+    mk("", "Tous", duMois.length, false);
     names.forEach(a => mk(a, a, c.get(a), true));
-    if (none) mk("__none", "À définir", none, false);
+    if (none || accFiltre === "__none") mk("__none", "À définir", none, false);
     if (accFiltre && accFiltre !== "__none" && !c.has(accFiltre)) { accFiltre = ""; }
   }
   // Accompagnateurs classés par nombre d'examens (celui qui en fait le plus en premier)
